@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://assets.tarkov.dev https://tarkov.dev data:; connect-src https://json.tarkov.dev https://assets.tarkov.dev">
+<title>Tarkov di Francesco</title>
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:#14161a; color:#e8e6df; font-size:15px; }
+  header { position:sticky; top:0; z-index:10; background:#1b1e24; border-bottom:2px solid #c8a24a; padding:10px 16px; }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0 12px 0 0; letter-spacing:.5px; }
+  h1 span { color:#c8a24a; }
+  .applogo { width:42px; height:42px; border-radius:10px; vertical-align:middle; }
+  button { background:#2a2e36; color:#e8e6df; border:1px solid #454b57; border-radius:6px; padding:7px 12px; cursor:pointer; font-size:14px; }
+  button:hover { background:#363c47; }
+  button.gold { background:#c8a24a; color:#14161a; font-weight:600; border-color:#c8a24a; }
+  button.danger { border-color:#8a3b3b; color:#f0b4b4; }
+  button.small { padding:3px 9px; font-size:13px; }
+  input, select { background:#101216; color:#e8e6df; border:1px solid #454b57; border-radius:6px; padding:7px 9px; font-size:14px; }
+  input[type=number] { width:64px; }
+  label { font-size:14px; color:#c9c6bb; display:inline-flex; align-items:center; gap:5px; }
+  nav { display:flex; gap:6px; margin-top:10px; }
+  nav button { border-bottom:none; border-radius:8px 8px 0 0; padding:8px 18px; font-size:15px; }
+  nav button.active { background:#14161a; color:#c8a24a; font-weight:600; border-color:#c8a24a; }
+  main { padding:16px; max-width:1400px; margin:0 auto; }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:12px; margin-bottom:14px; }
+  .status { color:#a9a698; font-size:13px; }
+  .banner { background:#23201a; border:1px solid #c8a24a; border-radius:10px; padding:14px 16px; margin-bottom:14px; line-height:1.5; }
+  h2.trader { color:#c8a24a; font-size:18px; margin:22px 0 8px; display:flex; align-items:center; gap:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(420px,1fr)); gap:12px; }
+  .card { background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:12px 14px; }
+  .card.done { opacity:.55; }
+  .card.locked { opacity:.75; border-style:dashed; }
+  .qhead { display:flex; align-items:flex-start; gap:9px; }
+  .qhead input[type=checkbox] { width:19px; height:19px; margin-top:2px; accent-color:#c8a24a; cursor:pointer; }
+  .qname { font-weight:600; font-size:16px; }
+  .meta { color:#a9a698; font-size:13px; margin-top:2px; }
+  .badge { display:inline-block; background:#2a2e36; border:1px solid #454b57; border-radius:20px; padding:1px 8px; font-size:12px; margin-left:6px; color:#d8d4c7; }
+  .badge.kappa { border-color:#c8a24a; color:#e8c97a; }
+  .badge.fir { border-color:#7a9a5b; color:#b5d69a; }
+  a { color:#d9b45f; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  ul.obj { list-style:none; margin:10px 0 0; padding:0; }
+  ul.obj li { display:flex; align-items:center; gap:8px; padding:5px 0; border-top:1px solid #262b33; font-size:14px; line-height:1.35; }
+  ul.obj li.complete { color:#8fae7a; }
+  .count { margin-left:auto; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  .count b { min-width:52px; text-align:center; }
+  table { width:100%; border-collapse:collapse; background:#1b1e24; border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #262b33; font-size:14px; vertical-align:middle; }
+  th { color:#c8a24a; background:#20242c; }
+  td img, .itemicon { width:38px; height:38px; object-fit:contain; background:#101216; border-radius:6px; vertical-align:middle; }
+  .src { color:#a9a698; font-size:12px; }
+  .big { font-size:17px; font-weight:600; }
+  footer { color:#8b887c; font-size:12px; padding:18px 16px 26px; max-width:1400px; margin:0 auto; line-height:1.6; }
+  .hidden { display:none; }
+  .progress { height:8px; background:#262b33; border-radius:4px; overflow:hidden; min-width:160px; flex:1; }
+  .progress > div { height:100%; background:#c8a24a; }
+  .mapgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:12px; }
+  .mapcard .actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:11px; }
+  .mapcard button.active { background:#c8a24a; color:#14161a; border-color:#c8a24a; font-weight:600; }
+  .fav { float:right; font-size:18px; line-height:1; padding:4px 8px; }
+  .fav.on { color:#e8c97a; border-color:#c8a24a; }
+  .viewer { background:#1b1e24; border:1px solid #c8a24a; border-radius:12px; padding:12px; margin-bottom:14px; }
+  .mapstage { position:relative; overflow:hidden; height:72vh; min-height:480px; border:1px solid #454b57; border-radius:9px; background:#0d1517; cursor:grab; touch-action:none; }
+  .mapstage:active { cursor:grabbing; }
+  .mapcanvas { position:absolute; left:50%; top:50%; transform-origin:center; }
+  .mapcanvas img.mapimg { display:block; width:100%; height:100%; user-select:none; -webkit-user-drag:none; }
+  .mapmarker { position:absolute; transform:translate(-50%,-100%); font-size:15px; line-height:1; cursor:pointer; text-shadow:0 1px 3px #000; z-index:3; background:none; border:none; padding:0; }
+  .mapmarker:hover { z-index:5; }
+  .maplabel { position:absolute; transform:translate(-50%,0); background:rgba(10,12,14,.85); color:#e8e6df; border:1px solid #c8a24a; border-radius:5px; padding:2px 7px; font-size:12px; white-space:nowrap; z-index:6; pointer-events:none; }
+  .maptools { display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .maptools button.active { background:#c8a24a; color:#14161a; border-color:#c8a24a; font-weight:600; }
+  .viewerhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .viewerhead .big { margin-right:auto; }
+  .overlay { position:fixed; inset:0; z-index:50; background:rgba(8,9,11,.82); display:flex; align-items:center; justify-content:center; padding:18px; }
+  .overlay.hidden { display:none; }
+  .dialog { width:min(640px,100%); max-height:92vh; overflow:auto; background:#1b1e24; border:1px solid #c8a24a; border-radius:14px; padding:22px; box-shadow:0 18px 60px rgba(0,0,0,.55); line-height:1.55; }
+  .dialog h2 { margin:0 0 10px; color:#e8c97a; font-size:22px; }
+  .dialog ol { padding-left:22px; }
+  .dialog li { margin:5px 0; }
+  .dialog .actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:18px; }
+  .dialog input[type=password] { width:100%; margin-top:8px; }
+  .updatebar { height:12px; background:#262b33; border-radius:7px; overflow:hidden; margin:16px 0 8px; }
+  .updatebar > div { height:100%; width:0; background:#c8a24a; transition:width .25s ease; }
+  .update-badge { display:inline-flex; align-items:center; gap:6px; background:#c8a24a; color:#14161a; border-radius:20px; padding:4px 10px; font-size:13px; font-weight:700; white-space:nowrap; }
+  .update-badge::before { content:''; width:8px; height:8px; border-radius:50%; background:#7a2d12; animation:updatePulse 1.6s ease-in-out infinite; }
+  .update-badge.hidden { display:none; }
+  @keyframes updatePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+  .err { color:#f0b4b4; }
+  .ok { color:#b5d69a; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <img class="applogo" src="icon.png" alt="Icona Tarkov di Francesco: robottino lavanda con casco tattico e mappa">
+    <h1>TARKOV <span>di Francesco</span></h1>
+    <label>Profilo <select id="profile"><option value="colo">Colo</option><option value="gianz">Gianz</option></select></label>
+    <label>Livello <input type="number" id="level" min="1" max="79" value="1"></label>
+    <button id="btnData" class="gold">Aggiorna dati</button>
+    <button id="btnWipe" class="danger">Nuovo wipe</button>
+    <span class="status" id="status">Carico i dati…</span>
+  </div>
+  <nav>
+    <button data-tab="quest" class="active">Quest</button>
+    <button data-tab="hideout">Hideout</button>
+    <button data-tab="needed">Oggetti da tenere</button>
+    <button data-tab="prices">Prezzi flea</button>
+    <button data-tab="maps">Mappe</button>
+  </nav>
+</header>
+<main>
+  <div class="banner hidden" id="setupBanner">
+    <b>Primo avvio.</b> Imposta il tuo livello qui sopra. Poi, per ogni trader, usa
+    «Segna visibili come fatte» con i filtri attivi per confermare in blocco le quest già completate,
+    oppure spunta le quest una per una. Le spunte restano salvate in questo browser, separate per profilo Colo/Gianz.
+    <button class="small" id="btnSetupDone" style="margin-left:8px">Ho capito</button>
+  </div>
+  <section id="tab-quest"></section>
+  <section id="tab-hideout" class="hidden"></section>
+  <section id="tab-needed" class="hidden"></section>
+  <section id="tab-prices" class="hidden"></section>
+  <section id="tab-maps" class="hidden"></section>
+</main>
+
+<footer>
+  Dati di gioco e icone oggetti: <a href="https://tarkov.dev" target="_blank">tarkov.dev</a> (API pubblica, prezzi aggiornati circa ogni 5 minuti).
+  Dettagli quest: link «Wiki» su ogni quest.
+  Mappe interattive/2D/3D: <a href="https://tarkov.dev/maps" target="_blank">tarkov.dev</a>; artwork SVG di Shebuka e dei contributori
+  <a href="https://github.com/the-hideout/tarkov-dev-svg-maps" target="_blank">tarkov-dev-svg-maps</a>, licenza CC BY-NC-SA 4.0, uso non commerciale e mai per cheat;
+  crediti specifici 2D/3D indicati da tarkov.dev. Tracker manuale su finestra separata: nessuna lettura del gioco, nessun overlay, nessun cheat.
+  Progresso salvato solo in questo browser, separato per profilo (Colo/Gianz): se cambi browser o cancelli i dati del sito, il progresso si perde.
+</footer>
+<script>
+'use strict';
+const API = 'https://json.tarkov.dev/regular/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString('it-IT') + ' ₽';
+
+// ---------- stato / progresso (locale) ----------
+const PROFILES = ['colo', 'gianz'];
+let profile = localStorage.getItem('tarkov-profile');
+if (!PROFILES.includes(profile)) profile = 'colo';
+function freshState() { return { level: 1, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [] }; }
+function loadState() {
+  try { return JSON.parse(localStorage.getItem('tarkov-progress-' + profile) || 'null') || freshState(); }
+  catch { return freshState(); }
+}
+let state = loadState();
+if (!Array.isArray(state.favoriteMaps)) state.favoriteMaps = [];
+function saveState() { localStorage.setItem('tarkov-progress-' + profile, JSON.stringify(state)); }
+function syncProfileUI() {
+  const sel = document.querySelector('#profile'); if (sel) sel.value = profile;
+  const lvl = document.querySelector('#level'); if (lvl) lvl.value = state.level || 1;
+}
+
+// ---------- cache dati (IndexedDB) ----------
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('tarkov-cache', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function cacheGet(key) {
+  try {
+    const db = await idb();
+    return await new Promise(res => {
+      const rq = db.transaction('kv').objectStore('kv').get(key);
+      rq.onsuccess = () => res(rq.result || null);
+      rq.onerror = () => res(null);
+    });
+  } catch { return null; }
+}
+async function cacheSet(key, val) {
+  try {
+    const db = await idb();
+    db.transaction('kv', 'readwrite').objectStore('kv').put(val, key);
+  } catch {}
+}
+
+// ---------- caricamento e riduzione dati ----------
+let DATA = null; // {tasks:[], traders:{}, maps:{}, hideout:[], items:{}, fetchedAt}
+async function fetchJson(name) {
+  const r = await fetch(API + name, { headers: { 'Accept': 'application/json' } });
+  if (!r.ok) throw new Error(name + ' HTTP ' + r.status);
+  return (await r.json()).data;
+}
+function tr(dict, key, fallback) { return (dict && dict[key]) || fallback || key; }
+
+async function loadData(force) {
+  const status = $('#status');
+  if (!force) {
+    const cached = await cacheGet('dataset');
+    if (cached && cached.tasks) {
+      DATA = cached;
+      renderAll();
+      status.textContent = 'Dati in cache del ' + new Date(DATA.fetchedAt).toLocaleString('it-IT') + '. Controllo aggiornamenti…';
+      if (DATA.mapDetails && Date.now() - DATA.fetchedAt < 5 * 60 * 1000) { status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT'); return; }
+    }
+  }
+  try {
+    status.textContent = 'Scarico dati da tarkov.dev…';
+    const [tasksRaw, tasksEn, hideRaw, hideEn, tradersRaw, tradersEn, mapsRaw, mapsEn, itemsRaw, itemsEn] = await Promise.all([
+      fetchJson('tasks'), fetchJson('tasks_en'), fetchJson('hideout'), fetchJson('hideout_en'),
+      fetchJson('traders'), fetchJson('traders_en'), fetchJson('maps'), fetchJson('maps_en'),
+      fetchJson('items'), fetchJson('items_en')
+    ]);
+    const traders = {};
+    for (const t of Object.values(tradersRaw)) traders[t.id] = tr(tradersEn, t.name, t.normalizedName);
+    const maps = {};
+    const mapDetails = Object.values(mapsRaw.maps || {}).map(m => {
+      maps[m.id] = tr(mapsEn, m.name, m.normalizedName);
+      return {
+        id: m.id, name: maps[m.id], normalized: m.normalizedName || '', wiki: m.wiki || '',
+        raidDuration: m.raidDuration ?? null, players: m.players || '',
+        extracts: Array.isArray(m.extracts) ? m.extracts.length : null,
+        extractList: (m.extracts || []).map(e => ({ name: tr(mapsEn, e.name, e.name), faction: e.faction || '', position: e.position || null })),
+        transitList: (m.transits || []).map(e => ({ name: tr(mapsEn, e.description, 'Transito'), position: e.position || null })),
+        spawnList: (m.spawns || []).filter(s => (s.categories || []).includes('player')).map(s => ({ sides: s.sides || [], position: s.position || null })),
+        bosses: (m.bosses || []).map(b => ({ mob: b.mob || '', chance: b.spawnChance ?? null,
+          positions: (b.spawnLocations || []).flatMap(l => l.positions || []) }))
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    const items = {};
+    for (const it of Object.values(itemsRaw.items || {})) {
+      items[it.id] = {
+        id: it.id, name: tr(itemsEn, it.name, it.normalizedName), short: tr(itemsEn, it.shortName, ''),
+        icon: it.iconLink || '', w: it.width || 1, h: it.height || 1,
+        avg: it.avg24hPrice ?? null, low: it.lastLowPrice ?? null, wiki: it.wikiLink || ''
+      };
+    }
+    const tasks = Object.values(tasksRaw.tasks || {}).map(t => ({
+      id: t.id, name: tr(tasksEn, t.name, t.normalizedName), trader: t.trader, map: t.map || null,
+      minLevel: t.minPlayerLevel || 1, kappa: !!t.kappaRequired,
+      lightkeeper: !!t.lightkeeperRequired || traders[t.trader] === 'Lightkeeper',
+      wiki: t.wikiLink || '',
+      reqs: (t.taskRequirements || []).map(r => r.task),
+      objectives: (t.objectives || []).map(o => ({
+        id: o.id, type: o.type, optional: !!o.optional,
+        desc: tr(tasksEn, o.description, o.type),
+        count: o.count ?? null, items: o.items || (o.item ? [o.item] : []),
+        foundInRaid: !!o.foundInRaid, maps: o.maps || []
+      }))
+    }));
+    const hideout = Object.values(hideRaw).map(s => ({
+      id: s.id, name: tr(hideEn, s.name, s.normalizedName), normalized: s.normalizedName,
+      levels: (s.levels || []).sort((a, b) => a.level - b.level).map(l => ({
+        level: l.level,
+        items: (l.itemRequirements || []).map(r => ({
+          id: r.id, item: r.item, count: r.count,
+          foundInRaid: !!(r.attributes && r.attributes.foundInRaid)
+        })),
+        stations: (l.stationLevelRequirements || []).map(r => ({ station: r.station, level: r.level }))
+      }))
+    })).sort((a, b) => a.name.localeCompare(b.name));
+    DATA = { tasks, traders, maps, mapDetails, hideout, items, fetchedAt: Date.now() };
+    await cacheSet('dataset', DATA);
+    status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT') + ' · ' + tasks.length + ' quest';
+    renderAll();
+  } catch (e) {
+    if (DATA) {
+      status.textContent = 'API non raggiungibile: uso la copia locale del ' + new Date(DATA.fetchedAt).toLocaleString('it-IT');
+    } else {
+      status.textContent = 'Impossibile scaricare i dati (' + e.message + '). Controlla la connessione e premi Aggiorna dati.';
+    }
+  }
+}
+
+// ---------- logica quest ----------
+const taskById = () => Object.fromEntries(DATA.tasks.map(t => [t.id, t]));
+function isDone(t) { return !!state.doneTasks[t.id]; }
+function isAvailable(t) {
+  return !isDone(t) && state.level >= t.minLevel && t.reqs.every(id => state.doneTasks[id]);
+}
+function objCount(o) { return state.objCounts[o.id] || 0; }
+function objTarget(o) { return o.count == null ? 1 : o.count; }
+function objComplete(o) { return objCount(o) >= objTarget(o); }
+
+let filters = { q: '', trader: '', map: '', onlyAvailable: false, kappa: false, lightkeeper: false, hideDone: false };
+let priceQuery = '';
+let mapQuery = '';
+let onlyFavoriteMaps = false;
+let selectedMap = null; // {id, variant, key, label}
+let neededNextOnly = true;
+
+function renderAll() {
+  if (!DATA) return;
+  $('#level').value = state.level;
+  $('#setupBanner').classList.toggle('hidden', !!state.setupDone);
+  for (const render of [renderQuest, renderHideout, renderNeeded, renderPrices, renderMaps]) {
+    try { render(); } catch (e) { console.error(e); }
+  }
+}
+
+// ---------- vista Quest ----------
+function traderOptions() {
+  const ids = [...new Set(DATA.tasks.map(t => t.trader))];
+  return ids.map(id => `<option value="${id}" ${filters.trader === id ? 'selected' : ''}>${esc(DATA.traders[id] || id)}</option>`).join('');
+}
+function mapOptions() {
+  const ids = [...new Set(DATA.tasks.map(t => t.map).filter(Boolean))];
+  return ids.sort((a, b) => (DATA.maps[a] || '').localeCompare(DATA.maps[b] || ''))
+    .map(id => `<option value="${id}" ${filters.map === id ? 'selected' : ''}>${esc(DATA.maps[id] || id)}</option>`).join('');
+}
+function filteredTasks() {
+  const q = filters.q.trim().toLowerCase();
+  return DATA.tasks.filter(t => {
+    if (q && !t.name.toLowerCase().includes(q)) return false;
+    if (filters.trader && t.trader !== filters.trader) return false;
+    if (filters.map && t.map !== filters.map && !t.objectives.some(o => o.maps.includes(filters.map))) return false;
+    if (filters.onlyAvailable && !isAvailable(t)) return false;
+    if (filters.kappa && !t.kappa) return false;
+    if (filters.lightkeeper && !t.lightkeeper) return false;
+    if (filters.hideDone && isDone(t)) return false;
+    return true;
+  });
+}
+function renderQuest() {
+  const el = $('#tab-quest');
+  const doneCount = DATA.tasks.filter(isDone).length;
+  const availCount = DATA.tasks.filter(isAvailable).length;
+  const list = filteredTasks();
+  const byTrader = {};
+  for (const t of list) (byTrader[t.trader] ||= []).push(t);
+  const byId = taskById();
+  let html = `<div class="filters">
+    <input type="search" id="fQ" placeholder="Cerca quest…" value="${esc(filters.q)}" style="min-width:210px">
+    <select id="fTrader"><option value="">Tutti i trader</option>${traderOptions()}</select>
+    <select id="fMap"><option value="">Tutte le mappe</option>${mapOptions()}</select>
+    <label><input type="checkbox" id="fAvail" ${filters.onlyAvailable ? 'checked' : ''}> Solo disponibili</label>
+    <label><input type="checkbox" id="fKappa" ${filters.kappa ? 'checked' : ''}> Kappa</label>
+    <label><input type="checkbox" id="fLK" ${filters.lightkeeper ? 'checked' : ''}> Lightkeeper</label>
+    <label><input type="checkbox" id="fHideDone" ${filters.hideDone ? 'checked' : ''}> Nascondi completate</label>
+    <span class="status">${doneCount}/${DATA.tasks.length} completate · ${availCount} disponibili al livello ${state.level} · ${list.length} mostrate</span>
+    <div class="progress"><div style="width:${DATA.tasks.length ? Math.round(doneCount / DATA.tasks.length * 100) : 0}%"></div></div>
+  </div>`;
+  if (!list.length) html += '<p class="status">Nessuna quest con questi filtri.</p>';
+  for (const [traderId, tasks] of Object.entries(byTrader).sort((a, b) => (DATA.traders[a[0]] || '').localeCompare(DATA.traders[b[0]] || ''))) {
+    const visIds = tasks.filter(t => !isDone(t)).map(t => t.id).join(',');
+    html += `<h2 class="trader">${esc(DATA.traders[traderId] || traderId)}
+      <span class="status">${tasks.filter(isDone).length}/${tasks.length}</span>
+      ${visIds ? `<button class="small" data-bulk="${visIds}">Segna visibili come fatte</button>` : ''}</h2><div class="grid">`;
+    for (const t of tasks.sort((a, b) => a.minLevel - b.minLevel || a.name.localeCompare(b.name))) {
+      const done = isDone(t), avail = isAvailable(t);
+      const missingReqs = t.reqs.filter(id => !state.doneTasks[id]).map(id => byId[id] ? byId[id].name : id);
+      html += `<div class="card ${done ? 'done' : ''} ${!done && !avail ? 'locked' : ''}">
+        <div class="qhead">
+          <input type="checkbox" data-task="${t.id}" ${done ? 'checked' : ''} title="Quest completata">
+          <div>
+            <span class="qname">${esc(t.name)}</span>
+            ${t.kappa ? '<span class="badge kappa">Kappa</span>' : ''}${t.lightkeeper ? '<span class="badge kappa">Lightkeeper</span>' : ''}
+            <div class="meta">${t.map ? esc(DATA.maps[t.map] || '') + ' · ' : ''}livello ${t.minLevel}+${done ? ' · completata' : avail ? ' · disponibile' : ' · bloccata'}
+            ${t.wiki ? ` · <a href="${esc(t.wiki)}" target="_blank">Wiki</a>` : ''}
+            ${questMapIds(t).map(id => ` · <a href="#" data-open-map="${id}">Mappa${questMapIds(t).length > 1 ? ' ' + esc(DATA.maps[id] || '') : ''}</a>`).join('')}</div>
+            ${missingReqs.length && !done ? `<div class="meta">Prima: ${missingReqs.map(esc).join(', ')}</div>` : ''}
+          </div>
+        </div>
+        <ul class="obj">`;
+      for (const o of t.objectives) {
+        const c = objCount(o), target = objTarget(o), complete = objComplete(o);
+        html += `<li class="${complete ? 'complete' : ''}">
+          <span>${complete ? '✓' : '○'} ${esc(o.desc)}${o.optional ? ' <span class="src">(opzionale)</span>' : ''}${o.foundInRaid ? '<span class="badge fir">FIR</span>' : ''}</span>
+          <span class="count">
+            <button class="small" data-obj="${o.id}" data-delta="-1" data-target="${target}">−</button>
+            <b>${Math.min(c, target)}/${target}</b>
+            <button class="small" data-obj="${o.id}" data-delta="1" data-target="${target}">+</button>
+          </span></li>`;
+      }
+      html += `</ul></div>`;
+    }
+    html += '</div>';
+  }
+  el.innerHTML = html;
+  const bind = (id, key, isCheck) => {
+    const n = $(id); if (!n) return;
+    n.addEventListener(isCheck ? 'change' : 'input', () => { filters[key] = isCheck ? n.checked : n.value; renderQuest(); const s = $('#fQ'); if (id === '#fQ' && s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } });
+  };
+  bind('#fQ', 'q'); bind('#fTrader', 'trader'); bind('#fMap', 'map');
+  bind('#fAvail', 'onlyAvailable', true); bind('#fKappa', 'kappa', true);
+  bind('#fLK', 'lightkeeper', true); bind('#fHideDone', 'hideDone', true);
+  el.querySelectorAll('[data-task]').forEach(cb => cb.addEventListener('change', () => {
+    if (cb.checked) state.doneTasks[cb.dataset.task] = true; else delete state.doneTasks[cb.dataset.task];
+    saveState(); renderAll();
+  }));
+  el.querySelectorAll('[data-obj]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.obj, target = +b.dataset.target;
+    state.objCounts[id] = Math.max(0, Math.min(target, (state.objCounts[id] || 0) + (+b.dataset.delta)));
+    saveState(); renderQuest(); renderNeeded();
+  }));
+  el.querySelectorAll('[data-open-map]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault(); openMap(a.dataset.openMap, 'interactive');
+  }));
+  el.querySelectorAll('[data-bulk]').forEach(b => b.addEventListener('click', () => {
+    const ids = b.dataset.bulk.split(',').filter(Boolean);
+    if (!confirm('Segnare ' + ids.length + ' quest visibili come completate?')) return;
+    ids.forEach(id => state.doneTasks[id] = true);
+    saveState(); renderAll();
+  }));
+}
+
+// ---------- vista Hideout ----------
+function renderHideout() {
+  const el = $('#tab-hideout');
+  const stationName = id => { const s = DATA.hideout.find(x => x.id === id); return s ? s.name : id; };
+  let html = '<div class="grid">';
+  for (const s of DATA.hideout) {
+    const built = state.hideoutLevels[s.id] || 0;
+    const max = s.levels.length ? Math.max(...s.levels.map(l => l.level)) : 0;
+    const next = s.levels.find(l => l.level === built + 1);
+    html += `<div class="card ${built >= max && max ? 'done' : ''}">
+      <div class="qhead"><div>
+        <span class="qname">${esc(s.name)}</span><span class="badge">livello ${built}/${max}</span>
+        <div class="meta">${next ? 'Prossimo: livello ' + next.level : 'Completata'}</div>
+      </div>
+      <span class="count">
+        <button class="small" data-hide="${s.id}" data-delta="-1" data-max="${max}">−</button>
+        <button class="small" data-hide="${s.id}" data-delta="1" data-max="${max}">+ livello</button>
+      </span></div>`;
+    if (next) {
+      if (next.stations.length) html += `<div class="meta" style="margin-top:8px">Richiede: ${next.stations.map(r => esc(stationName(r.station)) + ' ' + r.level).join(', ')}</div>`;
+      html += '<ul class="obj">';
+      for (const r of next.items) {
+        const it = DATA.items[r.item];
+        const key = r.item + '|' + (r.foundInRaid ? 'fir' : 'any');
+        const have = state.neededHave[key] || 0;
+        html += `<li class="${have >= r.count ? 'complete' : ''}">
+          ${it && it.icon ? `<img class="itemicon" src="${esc(it.icon)}" alt="">` : ''}
+          <span>${esc(it ? it.name : r.item)}${r.foundInRaid ? '<span class="badge fir">FIR</span>' : ''}
+          <div class="src">${it ? fmt(it.avg) + ' flea' : ''}</div></span>
+          <span class="count"><button class="small" data-have="${key}" data-delta="-1">−</button>
+          <b>${have}/${r.count}</b>
+          <button class="small" data-have="${key}" data-delta="1">+</button></span></li>`;
+      }
+      html += '</ul>';
+    }
+    html += '</div>';
+  }
+  el.innerHTML = html + '</div>';
+  el.querySelectorAll('[data-hide]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.hide;
+    state.hideoutLevels[id] = Math.max(0, Math.min(+b.dataset.max, (state.hideoutLevels[id] || 0) + (+b.dataset.delta)));
+    saveState(); renderHideout(); renderNeeded();
+  }));
+  bindHaveButtons(el, () => { renderHideout(); renderNeeded(); });
+}
+function bindHaveButtons(el, after) {
+  el.querySelectorAll('[data-have]').forEach(b => b.addEventListener('click', () => {
+    const key = b.dataset.have;
+    state.neededHave[key] = Math.max(0, (state.neededHave[key] || 0) + (+b.dataset.delta));
+    saveState(); after();
+  }));
+}
+
+// ---------- vista Oggetti da tenere ----------
+function neededItems() {
+  const agg = {}; // key itemId|fir -> {item, fir, total, sources:Set}
+  const add = (itemId, count, fir, source) => {
+    if (!itemId || count <= 0) return;
+    const key = itemId + '|' + (fir ? 'fir' : 'any');
+    if (!agg[key]) agg[key] = { key, item: itemId, fir, total: 0, sources: new Set() };
+    agg[key].total += count; agg[key].sources.add(source);
+  };
+  for (const t of DATA.tasks) {
+    if (isDone(t) || !isAvailable(t)) continue;
+    for (const o of t.objectives) {
+      if (!['giveItem', 'findItem'].includes(o.type)) continue;
+      if (o.items.length !== 1) continue; // alternative: non sommate, vedi nota in pagina
+      add(o.items[0], objTarget(o) - Math.min(objCount(o), objTarget(o)), o.foundInRaid, t.name);
+    }
+  }
+  for (const s of DATA.hideout) {
+    const built = state.hideoutLevels[s.id] || 0;
+    for (const l of s.levels) {
+      if (l.level <= built) continue;
+      if (neededNextOnly && l.level !== built + 1) continue;
+      for (const r of l.items) add(r.item, r.count, r.foundInRaid, s.name + ' ' + l.level);
+    }
+  }
+  return Object.values(agg).sort((a, b) => {
+    const ma = a.total - (state.neededHave[a.key] || 0), mb = b.total - (state.neededHave[b.key] || 0);
+    return (mb > 0) - (ma > 0) || ma - mb;
+  });
+}
+function renderNeeded() {
+  const el = $('#tab-needed');
+  const rows = neededItems();
+  let html = `<div class="filters">
+    <label><input type="checkbox" id="nNext" ${neededNextOnly ? 'checked' : ''}> Hideout: solo prossimo livello</label>
+    <span class="status">Somma da quest disponibili non completate + hideout. Oggetti con alternative (uno qualsiasi di una lista) non sono sommati.</span>
+  </div>`;
+  if (!rows.length) html += '<p class="status">Niente da tenere per ora: segna livello e quest, oppure costruisci hideout.</p>';
+  else {
+    html += '<table><tr><th></th><th>Oggetto</th><th>Servono</th><th>Hai</th><th>Mancano</th><th>Prezzo flea</th><th>Per</th></tr>';
+    for (const r of rows) {
+      const it = DATA.items[r.item];
+      const have = state.neededHave[r.key] || 0;
+      const missing = Math.max(0, r.total - have);
+      html += `<tr>
+        <td>${it && it.icon ? `<img src="${esc(it.icon)}" alt="">` : ''}</td>
+        <td><span class="big">${esc(it ? it.name : r.item)}</span>${r.fir ? '<span class="badge fir">FIR</span>' : ''}
+          ${it && it.wiki ? `<div class="src"><a href="${esc(it.wiki)}" target="_blank">Wiki</a></div>` : ''}</td>
+        <td>${r.total}</td>
+        <td><span class="count"><button class="small" data-have="${r.key}" data-delta="-1">−</button><b>${have}</b><button class="small" data-have="${r.key}" data-delta="1">+</button></span></td>
+        <td class="big">${missing}</td>
+        <td>${it ? fmt(it.avg) : '—'}</td>
+        <td class="src">${[...r.sources].slice(0, 4).map(esc).join('<br>')}${r.sources.size > 4 ? '<br>…' : ''}</td>
+      </tr>`;
+    }
+    html += '</table>';
+  }
+  el.innerHTML = html;
+  const n = $('#nNext');
+  if (n) n.addEventListener('change', () => { neededNextOnly = n.checked; renderNeeded(); });
+  bindHaveButtons(el, () => { renderNeeded(); renderHideout(); });
+}
+
+
+// ---------- vista Mappe ----------
+// Viewer NATIVO nell'app: la pagina tarkov.dev/map/... è dietro Cloudflare
+// (403 alle richieste non-browser, X-Frame-Options DENY) e in Electron si
+// renderizzava rotta (CSS grezzo, mappa tagliata). Qui usiamo invece le
+// immagini ufficiali del progetto: SVG interattive da assets.tarkov.dev
+// (artwork Shebuka e contributori tarkov-dev-svg-maps, CC BY-NC-SA 4.0) con
+// marker estrazioni/transiti/spawn/boss dai dati API json.tarkov.dev, e le
+// immagini 2D/3D della community (chiavi verificate una per una sul
+// repository the-hideout/tarkov-dev, src/data/maps.json + public/maps/*.jpg).
+// Varianti per location verificate il 16-12-2026:
+//  customs I/2D/3D, factory I/2D (niente 3D), night-factory I, ground-zero
+//  I/2D/3D, ground-zero-21 I, interchange I/2D/3D, lighthouse I/2D/3D,
+//  reserve I/2D/3D, shoreline I/2D/3D, streets I/2D/3D, the-lab I/2D,
+//  woods I/2D/3D, terminal I/2D, the-labyrinth 2D, icebreaker 2D.
+const MAP_META = {
+  'customs': { svg: 'Customs.svg', transform: [0.239, 168.65, 0.239, 136.35], rotation: 180, bounds: [[698, -307], [-372, 237]], img: { '2d': 'customs-2d', '3d': 'customs-3d' }, imgAuthor: { '2d': 'monkimonkimonk', '3d': 're3mr' } },
+  'factory': { svg: 'Factory.svg', transform: [1.629, 119.9, 1.629, 139.3], rotation: 90, bounds: [[77, -64.5], [-65.5, 67.4]], img: { '2d': 'factory-2d' }, imgAuthor: { '2d': 're3mr' } },
+  'factory-night': { svg: 'Factory.svg', transform: [1.629, 119.9, 1.629, 139.3], rotation: 90, bounds: [[77, -64.5], [-65.5, 67.4]], img: {} },
+  'ground-zero': { svg: 'GroundZero.svg', transform: [0.524, 167.3, 0.524, 65.1], rotation: 180, bounds: [[249, -124], [-99, 364]], img: { '2d': 'ground-zero-2d', '3d': 'ground-zero-3d' }, imgAuthor: { '2d': 'xTycho', '3d': 're3mr' } },
+  'ground-zero-21': { svg: 'GroundZero.svg', transform: [0.524, 167.3, 0.524, 65.1], rotation: 180, bounds: [[249, -124], [-99, 364]], img: {} },
+  'interchange': { svg: 'Interchange.svg', transform: [0.265, 150.6, 0.265, 134.6], rotation: 180, bounds: [[598, -442], [-433, 426]], img: { '2d': 'interchange-2d', '3d': 'interchange-3d' }, imgAuthor: { '2d': 'Lorathor', '3d': 're3mr' } },
+  'lighthouse': { svg: 'Lighthouse.svg', transform: [0.2, 0, 0.2, 0], rotation: 180, bounds: [[515, -998], [-545, 725]], img: { '2d': 'lighthouse-2d', '3d': 'lighthouse-3d' }, imgAuthor: { '2d': 'Shebuka & Jindouz', '3d': 're3mr' } },
+  'reserve': { svg: 'Reserve.svg', transform: [0.395, 122.0, 0.395, 137.65], rotation: 180, bounds: [[289, -274], [-303, 272]], img: { '2d': 'reserve-2d', '3d': 'reserve-3d' }, imgAuthor: { '2d': 'Jindouz', '3d': 're3mr' } },
+  'shoreline': { svg: 'Shoreline.svg', transform: [0.16, 83.2, 0.16, 111.1], rotation: 180, bounds: [[504, -415], [-1056, 618]], img: { '2d': 'shoreline-2d', '3d': 'shoreline-3d' }, imgAuthor: { '2d': 'monkimonkimonk', '3d': 're3mr' } },
+  'streets-of-tarkov': { svg: 'StreetsOfTarkov.svg', transform: [0.38, 0, 0.38, 0], rotation: 180, bounds: [[323, -295], [-280, 532]], img: { '2d': 'streets-2d', '3d': 'streets-3d' }, imgAuthor: { '2d': 'Jindouz', '3d': 're3mr' } },
+  'the-lab': { svg: 'Labs.svg', transform: [0.575, 281.2, 0.575, 193.7], rotation: 270, bounds: [[-80, -477], [-287, -193]], img: { '2d': 'labs-2d' }, imgAuthor: { '2d': 'monkimonkimonk' } },
+  'woods': { svg: 'Woods.svg', transform: [0.1855, 112.95, 0.1855, 167.85], rotation: 180, bounds: [[646, -914], [-761, 442]], img: { '2d': 'woods-2d', '3d': 'woods-3d' }, imgAuthor: { '2d': 'Jindouz', '3d': 're3mr' } },
+  'terminal': { svg: 'Terminal.svg', transform: [0.2, 0, 0.2, 0], rotation: 180, bounds: [[463, -580], [-433, 475]], img: { '2d': 'terminal-2d' }, imgAuthor: { '2d': 're3mr' } },
+  'the-labyrinth': { svg: null, img: { '2d': 'labyrinth-2d' }, imgAuthor: { '2d': 're3mr' } },
+  'icebreaker': { svg: null, img: { '2d': 'icebreaker-2d' }, imgAuthor: { '2d': 're3mr' } }
+};
+const VARIANT_LABEL = { interactive: 'Interattiva', '2d': '2D', '3d': '3D' };
+function mapVariants(detail) {
+  const meta = MAP_META[detail.normalized];
+  if (!meta) return [];
+  const v = [];
+  if (meta.svg) v.push('interactive');
+  if (meta.img['2d']) v.push('2d');
+  if (meta.img['3d']) v.push('3d');
+  return v;
+}
+const FALLBACK_MAPS = [
+  ['customs', 'Customs'], ['factory', 'Factory'], ['factory-night', 'Night Factory'],
+  ['ground-zero', 'Ground Zero'], ['ground-zero-21', 'Ground Zero 21+'],
+  ['interchange', 'Interchange'], ['lighthouse', 'Lighthouse'], ['reserve', 'Reserve'],
+  ['shoreline', 'Shoreline'], ['streets-of-tarkov', 'Streets of Tarkov'],
+  ['the-lab', 'The Lab'], ['woods', 'Woods'], ['terminal', 'Terminal'],
+  ['the-labyrinth', 'The Labyrinth'], ['icebreaker', 'Icebreaker']
+];
+function mapDetailList() {
+  if (DATA && DATA.mapDetails && DATA.mapDetails.length) return DATA.mapDetails;
+  const fromData = DATA ? Object.entries(DATA.maps || {}).map(([id, name]) => ({ id, name, normalized: '', bosses: [] })) : [];
+  if (fromData.length) return fromData.sort((a, b) => a.name.localeCompare(b.name));
+  return FALLBACK_MAPS.map(([normalized, name]) => ({ id: 'fallback-' + normalized, name, normalized, bosses: [] }));
+}
+function bossName(mob) {
+  const known = {
+    bossTagilla: 'Tagilla', bossKilla: 'Killa', bossReshala: 'Reshala', bossShturman: 'Shturman',
+    bossSanitar: 'Sanitar', bossGluhar: 'Glukhar', bossZryachiy: 'Zryachiy', bossKojaniy: 'Shturman',
+    bossBoar: 'Kaban', bossBoarSniper: 'Kaban (cecchino)', bossKolontay: 'Kollontay',
+    bossKnight: 'Knight', bossBigPipe: 'Big Pipe', bossBirdEye: 'Birdeye',
+    bossCultistPriest: 'Cultist Priest', bossPartisan: 'Partisan', bossBully: 'Reshala'
+  };
+  if (known[mob]) return known[mob];
+  return String(mob || '').replace(/^boss/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || 'Boss';
+}
+function questMapIds(t) {
+  const ids = [];
+  if (t.map) ids.push(t.map);
+  for (const o of t.objectives || []) for (const id of o.maps || []) if (!ids.includes(id)) ids.push(id);
+  return ids.filter(id => DATA.maps[id]);
+}
+function switchTab(tab) {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x.dataset.tab === tab));
+  for (const name of ['quest', 'hideout', 'needed', 'prices', 'maps'])
+    $('#tab-' + name).classList.toggle('hidden', name !== tab);
+  if (tab === 'maps') { try { renderMaps(); } catch (e) { console.error(e); } }
+}
+function openMap(mapId, variant) {
+  const detail = mapDetailList().find(m => m.id === mapId);
+  if (!detail) return;
+  const variants = mapVariants(detail);
+  const chosen = variants.includes(variant) ? variant : variants[0];
+  selectedMap = { id: detail.id, variant: chosen };
+  switchTab('maps');
+  renderMaps();
+  const viewer = $('#mapViewer');
+  if (viewer) viewer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// Conversione coordinate gioco -> percentuale sulla SVG, stessa proiezione
+// di tarkov.dev (rotazione + transform + bounds da src/data/maps.json).
+function mapProject(meta, position) {
+  if (!position || !meta.transform) return null;
+  const rot = (meta.rotation || 0) * Math.PI / 180;
+  const conv = (x, z) => {
+    const rx = x * Math.cos(rot) - z * Math.sin(rot);
+    const ry = x * Math.sin(rot) + z * Math.cos(rot);
+    return [meta.transform[0] * rx + meta.transform[1], -meta.transform[2] * ry + meta.transform[3]];
+  };
+  const c1 = conv(meta.bounds[0][0], meta.bounds[0][1]);
+  const c2 = conv(meta.bounds[1][0], meta.bounds[1][1]);
+  const p = conv(position.x, position.z);
+  const left = ((p[0] - Math.min(c1[0], c2[0])) / Math.abs(c2[0] - c1[0])) * 100;
+  const top = ((p[1] - Math.min(c1[1], c2[1])) / Math.abs(c2[1] - c1[1])) * 100;
+  if (left < -2 || left > 102 || top < -2 || top > 102) return null;
+  return { left, top, aspect: Math.abs(c2[0] - c1[0]) / Math.abs(c2[1] - c1[1]) };
+}
+let mapLayers = { extracts: true, transits: true, spawns: false, bosses: true };
+function mapMarkersHtml(detail, meta) {
+  if (!DATA || !detail.extractList) return '';
+  let html = '';
+  const add = (position, icon, label) => {
+    const p = mapProject(meta, position);
+    if (p) html += `<button class="mapmarker" style="left:${p.left}%;top:${p.top}%" data-marker-label="${esc(label)}" title="${esc(label)}">${icon}</button>`;
+  };
+  if (mapLayers.extracts) for (const e of detail.extractList)
+    add(e.position, e.faction === 'scav' ? '🟠' : e.faction === 'shared' ? '🟣' : '🟢',
+      'Estrazione ' + (e.faction || '') + ': ' + e.name);
+  if (mapLayers.transits) for (const e of detail.transitList || [])
+    add(e.position, '🔵', 'Transito: ' + e.name);
+  if (mapLayers.spawns) for (const s of detail.spawnList || [])
+    add(s.position, '⚪', 'Spawn ' + (s.sides || []).join('/'));
+  if (mapLayers.bosses) for (const b of detail.bosses || [])
+    for (const position of b.positions || []) add(position, '🔴', 'Boss: ' + bossName(b.mob));
+  return html;
+}
+function renderMapViewer(detail) {
+  const meta = MAP_META[detail.normalized];
+  const variant = selectedMap.variant;
+  const isInteractive = variant === 'interactive' && meta.svg;
+  const imgUrl = isInteractive
+    ? 'https://assets.tarkov.dev/maps/svg/' + meta.svg
+    : 'https://tarkov.dev/maps/' + meta.img[variant] + '.jpg';
+  const author = isInteractive ? 'Shebuka e contributori tarkov-dev-svg-maps (CC BY-NC-SA 4.0)'
+    : ((meta.imgAuthor || {})[variant] || 'community tarkov.dev');
+  const proj = isInteractive ? mapProject(meta, { x: meta.bounds[0][0], z: meta.bounds[0][1] }) : null;
+  const aspect = proj ? proj.aspect : 1.4;
+  return `<div class="viewer" id="mapViewer">
+    <div class="viewerhead">
+      <span class="big">${esc(detail.name)} · ${VARIANT_LABEL[variant]}</span>
+      ${mapVariants(detail).map(v => `<button class="small ${v === variant ? 'active' : ''}" data-map-open="${detail.id}" data-variant="${v}">${VARIANT_LABEL[v]}</button>`).join('')}
+      <button class="small" id="mapZoomOut">−</button>
+      <button class="small" id="mapZoomIn">+</button>
+      <button class="small" id="mapZoomReset">Reset</button>
+      <button class="small" data-map-browser="https://tarkov.dev/maps">Apri nel browser</button>
+      <button class="small" id="mapClose">Chiudi</button>
+    </div>
+    ${isInteractive ? `<div class="maptools">
+      <label><input type="checkbox" data-layer="extracts" ${mapLayers.extracts ? 'checked' : ''}> 🟢 Estrazioni PMC · 🟠 Scav · 🟣 condivise</label>
+      <label><input type="checkbox" data-layer="transits" ${mapLayers.transits ? 'checked' : ''}> 🔵 Transiti</label>
+      <label><input type="checkbox" data-layer="bosses" ${mapLayers.bosses ? 'checked' : ''}> 🔴 Boss</label>
+      <label><input type="checkbox" data-layer="spawns" ${mapLayers.spawns ? 'checked' : ''}> ⚪ Spawn</label>
+      <span class="status">Rotella per zoom, trascina per spostarti, clicca un marker per il nome.</span>
+    </div>` : `<p class="status" style="margin:4px 0">Immagine ${VARIANT_LABEL[variant]} di ${esc(author)}: rotella per zoom, trascina per spostarti.</p>`}
+    <div class="mapstage" id="mapStage">
+      <div class="mapcanvas" id="mapCanvas" data-aspect="${aspect}">
+        <img class="mapimg" id="mapImg" src="${esc(imgUrl)}" alt="Mappa ${esc(detail.name)} ${VARIANT_LABEL[variant]}" draggable="false">
+        ${isInteractive ? mapMarkersHtml(detail, meta) : ''}
+      </div>
+      <div class="status" id="mapLoading" style="position:absolute;left:12px;top:10px">Carico la mappa…</div>
+    </div>
+    <div class="src" style="margin-top:8px">Mappa dentro l'app, nessuna pagina incorporata. Artwork: ${esc(author)}.
+    Dati marker: API tarkov.dev. Uso personale, non commerciale, mai per cheat.</div>
+  </div>`;
+}
+function initMapViewer() {
+  const stage = $('#mapStage'), canvas = $('#mapCanvas'), img = $('#mapImg');
+  if (!stage || !canvas || !img) return;
+  let scale = 1, tx = 0, ty = 0;
+  const fit = () => {
+    const aspect = parseFloat(canvas.dataset.aspect) || 1.4;
+    const w = Math.min(stage.clientWidth, stage.clientHeight * aspect);
+    canvas.style.width = w + 'px';
+    canvas.style.height = (w / aspect) + 'px';
+    apply();
+  };
+  const apply = () => {
+    canvas.style.transform = `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${scale})`;
+  };
+  const zoom = (factor, cx, cy) => {
+    const next = Math.min(12, Math.max(0.6, scale * factor));
+    if (cx != null) { tx = cx - (cx - tx) * (next / scale); ty = cy - (cy - ty) * (next / scale); }
+    scale = next; apply();
+  };
+  img.addEventListener('load', () => { const l = $('#mapLoading'); if (l) l.remove(); fit(); });
+  img.addEventListener('error', () => {
+    const l = $('#mapLoading');
+    if (l) l.innerHTML = 'Mappa non caricata (connessione o sorgente non raggiungibile). <button class="small" onclick="renderMaps()">Riprova</button>';
+  });
+  if (img.complete && img.naturalWidth) { const l = $('#mapLoading'); if (l) l.remove(); }
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+  }, { passive: false });
+  let drag = null;
+  stage.addEventListener('pointerdown', e => { drag = { x: e.clientX - tx, y: e.clientY - ty }; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => { if (drag) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; apply(); } });
+  stage.addEventListener('pointerup', () => { drag = null; });
+  stage.addEventListener('dblclick', () => zoom(1.6));
+  const zi = $('#mapZoomIn'), zo = $('#mapZoomOut'), zr = $('#mapZoomReset');
+  if (zi) zi.addEventListener('click', () => zoom(1.35));
+  if (zo) zo.addEventListener('click', () => zoom(1 / 1.35));
+  if (zr) zr.addEventListener('click', () => { scale = 1; tx = 0; ty = 0; fit(); });
+  canvas.querySelectorAll('[data-marker-label]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    canvas.querySelectorAll('.maplabel').forEach(x => x.remove());
+    const label = document.createElement('div');
+    label.className = 'maplabel';
+    label.textContent = b.dataset.markerLabel;
+    label.style.left = b.style.left;
+    label.style.top = `calc(${b.style.top} + 6px)`;
+    canvas.appendChild(label);
+    setTimeout(() => label.remove(), 4000);
+  }));
+  fit();
+}
+function renderMaps() {
+  const el = $('#tab-maps');
+  if (!el) return;
+  const q = mapQuery.trim().toLowerCase();
+  let list = mapDetailList().filter(m => {
+    if (onlyFavoriteMaps && !state.favoriteMaps.includes(m.id)) return false;
+    if (q && !m.name.toLowerCase().includes(q) && !(m.bosses || []).some(b => bossName(b.mob).toLowerCase().includes(q))) return false;
+    return true;
+  });
+  list = [...list].sort((a, b) =>
+    (state.favoriteMaps.includes(b.id) - state.favoriteMaps.includes(a.id)) || a.name.localeCompare(b.name));
+  const selected = selectedMap ? mapDetailList().find(m => m.id === selectedMap.id) : null;
+  let html = `<div class="filters">
+    <input type="search" id="mQ" placeholder="Cerca mappa o boss…" value="${esc(mapQuery)}" style="min-width:240px">
+    <label><input type="checkbox" id="mFav" ${onlyFavoriteMaps ? 'checked' : ''}> Solo preferite</label>
+    <span class="status">${list.length} location · ${DATA ? 'dati tarkov.dev' : 'dati non ancora scaricati: premi Aggiorna dati, intanto le mappe si aprono lo stesso'} · mappe dentro l'app, nessuna lettura del gioco</span>
+  </div>`;
+  if (selected && mapVariants(selected).length) html += renderMapViewer(selected);
+  if (!list.length) html += '<p class="status">Nessuna mappa con questa ricerca.</p>';
+  html += '<div class="mapgrid">';
+  for (const m of list) {
+    const variants = mapVariants(m);
+    const fav = state.favoriteMaps.includes(m.id);
+    const questCount = DATA ? DATA.tasks.filter(t => questMapIds(t).includes(m.id) && !isDone(t)).length : 0;
+    const bosses = [...new Map((m.bosses || []).map(b => [bossName(b.mob), b])).values()];
+    html += `<div class="card mapcard">
+      <button class="fav ${fav ? 'on' : ''}" data-fav-map="${m.id}" title="Preferita">${fav ? '★' : '☆'}</button>
+      <span class="qname">${esc(m.name)}</span>
+      <div class="meta">
+        ${m.raidDuration ? m.raidDuration + ' min' : 'durata —'}${m.players ? ' · ' + esc(m.players) + ' giocatori' : ''}
+        ${m.extracts != null ? ' · ' + m.extracts + ' estrazioni' : ''} · ${questCount} quest da fare
+      </div>
+      <div class="meta">${bosses.length ? 'Boss: ' + bosses.map(b => esc(bossName(b.mob)) + (b.chance != null ? ' ' + Math.round(b.chance * 100) + '%' : '')).join(', ') : 'Nessun boss nei dati'}</div>
+      <div class="actions">
+        ${variants.length ? variants.map(v => `<button class="small ${selectedMap && selectedMap.id === m.id && selectedMap.variant === v ? 'active' : ''}" data-map-open="${m.id}" data-variant="${v}">${VARIANT_LABEL[v]}</button>`).join('')
+               : '<span class="src">Nessuna mappa disponibile per questa location.</span>'}
+        ${m.wiki ? `<a href="${esc(m.wiki)}" target="_blank"><button class="small">Wiki</button></a>` : ''}
+      </div>
+    </div>`;
+  }
+  html += `</div>
+  <p class="src" style="margin-top:14px">Mappe mostrate dentro l'app con viewer nativo (zoom e trascinamento).
+  Artwork SVG interattivo di Shebuka e dei contributori <a href="https://github.com/the-hideout/tarkov-dev-svg-maps" target="_blank">tarkov-dev-svg-maps</a>,
+  licenza <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a>: attribuzione, uso non commerciale, stessa licenza, mai per cheat.
+  Immagini 2D/3D della community tarkov.dev con autore indicato nella mappa aperta; pulsanti mostrati solo dove la variante esiste davvero per quella location.
+  Dati e marker: <a href="https://tarkov.dev/maps" target="_blank">tarkov.dev</a>.</p>`;
+  el.innerHTML = html;
+  const search = $('#mQ');
+  search.addEventListener('input', () => {
+    mapQuery = search.value; renderMaps();
+    const s = $('#mQ'); s.focus(); s.setSelectionRange(s.value.length, s.value.length);
+  });
+  $('#mFav').addEventListener('change', e => { onlyFavoriteMaps = e.target.checked; renderMaps(); });
+  el.querySelectorAll('[data-map-open]').forEach(b => b.addEventListener('click', () => openMap(b.dataset.mapOpen, b.dataset.variant)));
+  el.querySelectorAll('[data-map-browser]').forEach(b => b.addEventListener('click', () => window.open(b.dataset.mapBrowser, '_blank')));
+  el.querySelectorAll('[data-layer]').forEach(c => c.addEventListener('change', () => { mapLayers[c.dataset.layer] = c.checked; renderMaps(); }));
+  const close = $('#mapClose');
+  if (close) close.addEventListener('click', () => { selectedMap = null; renderMaps(); });
+  el.querySelectorAll('[data-fav-map]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.favMap;
+    state.favoriteMaps = state.favoriteMaps.includes(id)
+      ? state.favoriteMaps.filter(x => x !== id) : [...state.favoriteMaps, id];
+    saveState(); renderMaps();
+  }));
+  initMapViewer();
+}
+// ---------- vista Prezzi ----------
+function renderPrices() {
+  const el = $('#tab-prices');
+  const q = priceQuery.trim().toLowerCase();
+  let items = Object.values(DATA.items).filter(it => it.avg != null && it.avg > 0);
+  if (q) items = items.filter(it => it.name.toLowerCase().includes(q) || (it.short || '').toLowerCase().includes(q));
+  items.sort((a, b) => (b.avg / (b.w * b.h)) - (a.avg / (a.w * a.h)));
+  const shown = items.slice(0, 200);
+  let html = `<div class="filters">
+    <input type="search" id="pQ" placeholder="Cerca oggetto…" value="${esc(priceQuery)}" style="min-width:240px">
+    <span class="status">Ordinati per valore per slot · media 24h flea · ${shown.length} di ${items.length}</span>
+  </div>
+  <table><tr><th></th><th>Oggetto</th><th>Media 24h</th><th>Minimo recente</th><th>Slot</th><th>₽ / slot</th></tr>`;
+  for (const it of shown) {
+    html += `<tr><td>${it.icon ? `<img src="${esc(it.icon)}" alt="">` : ''}</td>
+      <td>${esc(it.name)}${it.wiki ? ` <a href="${esc(it.wiki)}" target="_blank">Wiki</a>` : ''}</td>
+      <td>${fmt(it.avg)}</td><td>${fmt(it.low)}</td><td>${it.w}×${it.h}</td>
+      <td class="big">${fmt(it.avg / (it.w * it.h))}</td></tr>`;
+  }
+  el.innerHTML = html + '</table>';
+  const n = $('#pQ');
+  n.addEventListener('input', () => { priceQuery = n.value; renderPrices(); const s = $('#pQ'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
+}
+
+// ---------- eventi generali ----------
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+$('#level').addEventListener('change', e => {
+  state.level = Math.max(1, Math.min(79, +e.target.value || 1));
+  saveState(); renderAll();
+});
+$('#btnData').addEventListener('click', () => loadData(true));
+$('#profile').addEventListener('change', e => {
+  saveState();
+  profile = PROFILES.includes(e.target.value) ? e.target.value : 'colo';
+  localStorage.setItem('tarkov-profile', profile);
+  state = loadState();
+  if (!Array.isArray(state.favoriteMaps)) state.favoriteMaps = [];
+  syncProfileUI(); renderAll();
+});
+
+$('#btnWipe').addEventListener('click', () => {
+  if (!confirm('Nuovo wipe per il profilo ' + (profile === 'colo' ? 'Colo' : 'Gianz') + ': azzero quest, obiettivi, hideout e oggetti posseduti? L\'altro profilo non viene toccato.')) return;
+  state = { level: 1, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: true, favoriteMaps: state.favoriteMaps || [] };
+  saveState(); renderAll();
+});
+$('#btnSetupDone').addEventListener('click', () => { state.setupDone = true; saveState(); renderAll(); });
+
+syncProfileUI();
+loadData(false);
+</script>
+</body>
+</html>
