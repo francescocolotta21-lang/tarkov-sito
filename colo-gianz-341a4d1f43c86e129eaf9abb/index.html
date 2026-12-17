@@ -378,8 +378,8 @@ const fmt = n => (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString(
 const PROFILES = ['colo', 'gianz'];
 let profile = localStorage.getItem('tarkov-profile');
 if (!PROFILES.includes(profile)) profile = 'colo';
-function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [], trackline: freshTrackline(), objectives: freshObjectives(), monitorDone: {}, monitorEvents: [], monitorStats: freshMonitorStats() }; }
-function freshMonitorStats() { return { raids: 0, exits: 0, started: 0, finished: 0, failed: 0, maps: {}, lastMap: '', lastEventAt: 0 }; }
+function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [], trackline: freshTrackline(), objectives: freshObjectives(), monitorDone: {}, monitorEvents: [], monitorStats: freshMonitorStats(), monitorImportBatch: null }; }
+function freshMonitorStats() { return { raids: 0, exits: 0, started: 0, finished: 0, failed: 0, imported: 0, maps: {}, lastMap: '', lastEventAt: 0 }; }
 function freshObjectives() { return { goal: 'kappa', achievementDone: {} }; }
 function freshTrackline() { return { target: 'open', mode: 'pvp', spoiler: 0, done: {}, choices: {}, evidenceMajor: 0, evidenceMinor: 0, survivorDeadline: 0 }; }
 function normalizeState() {
@@ -392,8 +392,9 @@ function normalizeState() {
   if (!tl.choices || typeof tl.choices !== 'object') tl.choices = {};
   if (!Array.isArray(state.monitorEvents)) state.monitorEvents = [];
   if (!state.monitorStats || typeof state.monitorStats !== 'object') state.monitorStats = freshMonitorStats();
-  for (const k of ['raids','exits','started','finished','failed','lastEventAt']) if (!Number.isFinite(state.monitorStats[k])) state.monitorStats[k] = 0;
+  for (const k of ['raids','exits','started','finished','failed','imported','lastEventAt']) if (!Number.isFinite(state.monitorStats[k])) state.monitorStats[k] = 0;
   if (!state.monitorStats.maps || typeof state.monitorStats.maps !== 'object') state.monitorStats.maps = {};
+  if (!state.monitorImportBatch || typeof state.monitorImportBatch !== 'object') state.monitorImportBatch = null;
   if (!state.objectives || typeof state.objectives !== 'object') state.objectives = freshObjectives();
   if (!state.objectives.achievementDone || typeof state.objectives.achievementDone !== 'object') state.objectives.achievementDone = {};
   if (!['kappa','lightkeeper','finale','achievement'].includes(state.objectives.goal)) state.objectives.goal = 'kappa';
@@ -1943,6 +1944,176 @@ function renderPrices() {
 const monitorBridge = window.tarkovMonitor || null;
 let monitorState = null;
 let monitorBanner = '';
+
+let monitorImport = null;
+let monitorImportMode = 'all';
+let monitorImportSelected = new Set();
+let monitorImportBusy = false;
+function monitorImportKey(x) { return x.key || [x.taskId, x.mode || 'unknown', x.profileKey || ''].join('|'); }
+function monitorImportRows() {
+  if (!monitorImport || !Array.isArray(monitorImport.proposals)) return [];
+  const byId = taskById();
+  return monitorImport.proposals.map(x => {
+    const task = byId[x.taskId] || null;
+    return { ...x, key: monitorImportKey(x), task, alreadyDone: !!(task && state.doneTasks[task.id]), unknownTask: !task };
+  });
+}
+function monitorImportVisibleRows() {
+  return monitorImportRows().filter(x => monitorImportMode === 'all'
+    || (monitorImportMode === 'unknown' ? !x.mode : x.mode === monitorImportMode));
+}
+function monitorImportHtml() {
+  const batch = state.monitorImportBatch;
+  const batchHtml = batch && !batch.undone && Array.isArray(batch.taskIds) && batch.taskIds.length
+    ? `<p class="status">Ultima importazione confermata per <b>${profile === 'colo' ? 'Colo' : 'Gianz'}</b>: ${batch.taskIds.length} quest, ${monitorTime(batch.at)}.
+       <button class="small" id="btnMonitorImportUndo">Annulla importazione</button></p>` : '';
+  if (!monitorImport) {
+    return `<div class="card">
+      <div class="qname">Importa quest dai vecchi log</div>
+      <p class="status">Per le quest già fatte prima di accendere il monitor, per esempio sul profilo <b>PvE</b>: leggo i vecchi file nella cartella Logs e ti propongo l’elenco.
+      <b>Nessuna spunta automatica</b>: controlli nome, trader, data e modo PvE/PvP, poi confermi tu sul profilo attivo <b>${profile === 'colo' ? 'Colo' : 'Gianz'}</b>.</p>
+      <p><button id="btnMonitorImport" class="gold" ${monitorImportBusy ? 'disabled' : ''}>${monitorImportBusy ? 'Leggo i vecchi log…' : 'Importa quest dai log'}</button></p>
+      ${batchHtml}
+    </div>`;
+  }
+  if (!monitorImport.ok) {
+    return `<div class="card">
+      <div class="qname">Importa quest dai vecchi log</div>
+      <p class="err">${esc(monitorImport.error || 'Non riesco a leggere i vecchi log.')}</p>
+      <p><button id="btnMonitorImport" class="gold">Riprova importazione</button>
+      <button id="btnMonitorImportCancel">Chiudi</button></p>
+      ${batchHtml}
+    </div>`;
+  }
+  const rows = monitorImportRows();
+  const visible = monitorImportVisibleRows();
+  const counts = {
+    all: rows.length,
+    PvE: rows.filter(x => x.mode === 'PvE').length,
+    PvP: rows.filter(x => x.mode === 'PvP').length,
+    unknown: rows.filter(x => !x.mode).length
+  };
+  const selectableVisible = visible.filter(x => !x.alreadyDone && !x.unknownTask);
+  const selectedRows = rows.filter(x => monitorImportSelected.has(x.key) && !x.alreadyDone && !x.unknownTask);
+  const modeLabel = x => x.mode || 'modo non dichiarato nei log';
+  return `<div class="card">
+    <div class="qname">Quest trovate nei vecchi log: ${rows.length}</div>
+    <p class="status">Letti ${monitorImport.sessions || 0} avvii/sessioni e ${monitorImport.files || 0} file log.
+    PvE: <b>${counts.PvE}</b> · PvP: <b>${counts.PvP}</b> · modo non dichiarato: <b>${counts.unknown}</b>.
+    ${monitorImport.truncated ? '<span class="err">Lettura fermata per limite di sicurezza: elenco parziale.</span>' : ''}
+    Le quest già segnate per <b>${profile === 'colo' ? 'Colo' : 'Gianz'}</b> sono marcate e non vengono toccate. Se il modo non è dichiarato, controlla tu l’elenco prima di confermare.</p>
+    <p>
+      ${[['all','Tutte'],['PvE','Solo PvE'],['PvP','Solo PvP'],['unknown','Modo non dichiarato']].map(([value,label]) =>
+        `<button class="small ${monitorImportMode === value ? 'gold' : ''}" data-import-mode="${value}">${label} (${counts[value]})</button>`).join(' ')}
+    </p>
+    <p>
+      <button class="small" id="btnMonitorImportSelectVisible" ${selectableVisible.length ? '' : 'disabled'}>Seleziona visibili</button>
+      <button class="small" id="btnMonitorImportSelectNone">Deseleziona tutto</button>
+      <button id="btnMonitorImportConfirm" class="gold" ${selectedRows.length ? '' : 'disabled'}>Conferma ${selectedRows.length} quest per ${profile === 'colo' ? 'Colo' : 'Gianz'}</button>
+      <button id="btnMonitorImportCancel">Annulla proposta</button>
+      <button class="small" id="btnMonitorImport">Rileggi log</button>
+    </p>
+    ${batchHtml}
+    <div style="max-height:520px;overflow:auto;border-top:1px solid #262b33">
+      ${visible.length ? visible.map(x => `<label class="monitor-event" style="cursor:${x.alreadyDone || x.unknownTask ? 'default' : 'pointer'}">
+        <input type="checkbox" data-import-key="${esc(x.key)}" ${monitorImportSelected.has(x.key) ? 'checked' : ''} ${x.alreadyDone || x.unknownTask ? 'disabled' : ''}>
+        <span style="flex:1"><b>${esc(x.task ? x.task.name : 'Quest non riconosciuta nei dati tarkov.dev')}</b>
+        ${x.task ? ' · ' + esc(DATA.traders[x.task.trader] || '') : ' · resta manuale'}
+        ${x.alreadyDone ? ' · <b>già segnata</b>' : ''}
+        ${x.count > 1 ? ' · trovata ' + x.count + ' volte, duplicati uniti' : ''}
+        <span class="meta" style="display:block">${monitorTime(x.at)} · ${esc(modeLabel(x))}${x.profileLabel ? ' · profilo gioco ' + esc(x.profileLabel) : ''}</span></span>
+      </label>`).join('') : '<p class="status">Nessuna quest completata trovata con questo filtro.</p>'}
+    </div>
+  </div>`;
+}
+function bindMonitorImport(el) {
+  const start = $('#btnMonitorImport');
+  if (start) start.addEventListener('click', async () => {
+    monitorImportBusy = true; renderMonitor();
+    try {
+      const result = await monitorBridge.importPastLogs();
+      monitorImport = result;
+      if (result && result.state) monitorState = result.state;
+      monitorImportMode = result && result.modeCounts && result.modeCounts.PvE ? 'PvE' : 'all';
+      monitorImportSelected = new Set(monitorImportRows()
+        .filter(x => !x.alreadyDone && !x.unknownTask && (monitorImportMode === 'all' || x.mode === monitorImportMode))
+        .map(x => x.key));
+      monitorBanner = result && result.ok
+        ? 'Vecchi log letti: controlla l’elenco e conferma solo le quest giuste. Nessuna spunta è stata ancora aggiunta.'
+        : '';
+    } catch (e) {
+      monitorImport = { ok: false, error: 'Importazione non riuscita: ' + String(e && e.message || e), proposals: [] };
+    } finally {
+      monitorImportBusy = false; renderMonitor();
+    }
+  });
+  el.querySelectorAll('[data-import-mode]').forEach(b => b.addEventListener('click', () => {
+    monitorImportMode = b.dataset.importMode; renderMonitor();
+  }));
+  el.querySelectorAll('[data-import-key]').forEach(box => box.addEventListener('change', () => {
+    if (box.checked) monitorImportSelected.add(box.dataset.importKey);
+    else monitorImportSelected.delete(box.dataset.importKey);
+    renderMonitor();
+  }));
+  const selectVisible = $('#btnMonitorImportSelectVisible');
+  if (selectVisible) selectVisible.addEventListener('click', () => {
+    for (const x of monitorImportVisibleRows()) if (!x.alreadyDone && !x.unknownTask) monitorImportSelected.add(x.key);
+    renderMonitor();
+  });
+  const selectNone = $('#btnMonitorImportSelectNone');
+  if (selectNone) selectNone.addEventListener('click', () => { monitorImportSelected.clear(); renderMonitor(); });
+  const cancel = $('#btnMonitorImportCancel');
+  if (cancel) cancel.addEventListener('click', () => {
+    monitorImport = null; monitorImportSelected.clear();
+    monitorBanner = 'Proposta dai vecchi log annullata. Nessuna spunta aggiunta.';
+    renderMonitor();
+  });
+  const confirm = $('#btnMonitorImportConfirm');
+  if (confirm) confirm.addEventListener('click', () => {
+    const rows = monitorImportRows().filter(x => monitorImportSelected.has(x.key) && !x.alreadyDone && !x.unknownTask);
+    if (!rows.length) return;
+    const before = new Set(DATA.tasks.filter(isAvailable).map(t => t.id));
+    const batchId = 'import-' + Date.now();
+    const added = [];
+    for (const x of rows) {
+      if (state.doneTasks[x.task.id]) continue;
+      state.doneTasks[x.task.id] = true;
+      state.monitorDone[x.task.id] = { at: x.at, eventId: x.eventId || '', imported: true, mode: x.mode || '', batchId };
+      added.push(x.task.id);
+    }
+    state.monitorImportBatch = { id: batchId, at: Date.now(), profile, taskIds: added, undone: false };
+    state.monitorStats.imported = (state.monitorStats.imported || 0) + added.length;
+    state.monitorStats.lastEventAt = Date.now();
+    state.monitorEvents = [{
+      id: batchId, type: 'import-finished', taskId: '', taskName: added.length + ' quest importate dai vecchi log',
+      map: '', at: Date.now(), receivedAt: Date.now(), profile, undone: false, alreadyDone: false, unknown: false
+    }, ...(state.monitorEvents || [])].slice(0, 60);
+    noteNewlyUnlocked(before);
+    monitorImport = null; monitorImportSelected.clear();
+    monitorBanner = '✅ Importate ' + added.length + ' quest dai vecchi log per ' + (profile === 'colo' ? 'Colo' : 'Gianz') + '. Se hai sbagliato profilo, usa Annulla importazione qui sotto.';
+    saveState(); renderAll();
+  });
+  const undo = $('#btnMonitorImportUndo');
+  if (undo) undo.addEventListener('click', () => {
+    const batch = state.monitorImportBatch;
+    if (!batch || batch.undone) return;
+    let removed = 0;
+    for (const taskId of batch.taskIds || []) {
+      if (state.monitorDone[taskId] && state.monitorDone[taskId].batchId === batch.id) {
+        delete state.doneTasks[taskId];
+        delete state.monitorDone[taskId];
+        removed++;
+      }
+    }
+    batch.undone = true;
+    state.monitorStats.imported = Math.max(0, (state.monitorStats.imported || 0) - removed);
+    const record = (state.monitorEvents || []).find(x => x.id === batch.id);
+    if (record) record.undone = true;
+    monitorBanner = 'Importazione annullata: tolte ' + removed + ' spunte aggiunte dai vecchi log.';
+    saveState(); renderAll();
+  });
+}
+
 function monitorTime(ts) {
   return ts ? new Date(ts).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'mai';
 }
@@ -2040,11 +2211,12 @@ function renderMonitor() {
     : x.type === 'raid-map' ? 'Raid su ' + (x.map || 'mappa sconosciuta')
     : x.type === 'raid-started' ? 'Raid iniziato'
     : x.type === 'raid-exited' ? 'Uscita dal raid'
-    : x.type === 'profile-selected' ? 'Profilo gioco selezionato' : x.type;
+    : x.type === 'profile-selected' ? 'Profilo gioco selezionato'
+    : x.type === 'import-finished' ? 'Importazione vecchi log' : x.type;
   el.innerHTML = `
     ${monitorBanner ? `<div class="banner">${esc(monitorBanner)} <button class="small" id="btnMonitorBannerOk" style="margin-left:8px">Ok</button></div>` : ''}
     <div class="banner"><b>Monitor log dentro l’app.</b> Legge solo le <b>nuove righe</b> dei file che Escape from Tarkov scrive nella cartella <b>Logs</b>.
-    Niente memoria del gioco, niente overlay, niente automazioni in raid. Le quest già finite prima di accenderlo non vengono ripescate dai vecchi log.
+    Niente memoria del gioco, niente overlay, niente automazioni in raid. Le quest già finite prima di accenderlo non vengono segnate da sole: sotto trovi <b>Importa quest dai log</b>, con elenco da confermare.
     Le quest finite vanno al profilo attivo qui sopra: ora <b>${profile === 'colo' ? 'Colo' : 'Gianz'}</b>.</div>
     <div class="monitor-grid">
       <div class="card">
@@ -2070,11 +2242,12 @@ function renderMonitor() {
         <div class="qname">Statistiche locali · ${profile === 'colo' ? 'Colo' : 'Gianz'}</div>
         <p class="status">Solo da eventi visti dal monitor su questo PC, salvate nel profilo.</p>
         <p>Raid rilevati: <b>${stats.raids}</b> · uscite raid: <b>${stats.exits}</b><br>
-        Quest iniziate: <b>${stats.started}</b> · completate: <b>${stats.finished}</b> · fallite: <b>${stats.failed}</b><br>
+        Quest iniziate: <b>${stats.started}</b> · completate dal monitor: <b>${stats.finished}</b> · importate dai vecchi log: <b>${stats.imported || 0}</b> · fallite: <b>${stats.failed}</b><br>
         Ultima mappa: <b>${esc(stats.lastMap || '—')}</b></p>
         <p class="status">${Object.entries(stats.maps || {}).sort((a,b)=>b[1]-a[1]).map(([m,n]) => esc(m) + ': ' + n).join(' · ') || 'Nessuna mappa ancora rilevata.'}</p>
       </div>
     </div>
+    ${monitorImportHtml()}
     <h2 class="trader">Eventi dal monitor</h2>
     <div class="card">
       ${events.length ? events.map(x => `<div class="monitor-event">
@@ -2083,6 +2256,7 @@ function renderMonitor() {
         ${x.type === 'task-finished' && x.taskId && !x.undone && state.monitorDone[x.taskId] ? `<button class="small" data-monitor-undo="${esc(x.id)}">Annulla spunta</button>` : ''}
       </div>`).join('') : '<p class="status">Nessun evento ancora. Accendi il monitor, lascia l’app aperta anche minimizzata, gioca e completa una quest: qui compare la spunta automatica.</p>'}
     </div>`;
+  bindMonitorImport(el);
   const ok = $('#btnMonitorBannerOk');
   if (ok) ok.addEventListener('click', () => { monitorBanner = ''; renderMonitor(); });
   $('#btnMonitorToggle').addEventListener('click', async () => {
