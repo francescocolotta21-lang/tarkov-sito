@@ -24,7 +24,7 @@ jobs:
       - name: Versione sito (cache-busting)
         run: |
           VERSION="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
-          PATCH=$((GITHUB_RUN_NUMBER - 14))
+          PATCH=$((GITHUB_RUN_NUMBER - 15))
           if [ "$PATCH" -lt 0 ]; then PATCH=0; fi
           LABEL="Sito $(TZ=Europe/Rome date +%d/%m) · v0.1.$PATCH"
           echo "Versione sito: $VERSION ($LABEL)"
