@@ -292,8 +292,11 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
     <button id="btnUpdateSite" title="Scarica l'ultima versione del sito senza cache. Il progresso Colo/Gianz resta salvato.">Aggiorna sito</button>
     <button id="btnIntroToggle" title="Animazione di apertura Colo e Gianz: accendila o spegnila. La scelta resta salvata in questo browser.">Intro: sì</button>
     <span class="versionbadge" id="siteVersion" title="Versione del sito che stai usando">Sito …</span>
-    <button id="btnExportProgress" title="Scarica un file con il progresso Colo e Gianz, da importare sul sito o nell'app">Esporta progresso</button>
-    <button id="btnImportProgress" title="Importa il file progresso esportato dal sito o dall'app. Sostituisce Colo e Gianz di qui, con conferma">Importa progresso</button>
+    <span class="status" id="syncStatus" title="Il progresso Colo e Gianz si allinea da solo tra sito e app, senza tasti">Sincronizzazione automatica</span>
+    <details style="display:inline-block"><summary style="cursor:pointer;font-size:12px;opacity:.75">Avanzate</summary>
+    <button id="btnExportProgress" title="Scarica un file con il progresso Colo e Gianz, da importare sul sito o nell'app">Backup: esporta</button>
+    <button id="btnImportProgress" title="Importa il file progresso esportato dal sito o dall'app. Sostituisce Colo e Gianz di qui, con conferma">Backup: importa</button>
+    </details>
     <input type="file" id="importProgressFile" accept=".json,application/json" class="hidden">
     <button id="btnWipe" class="danger">Nuovo wipe</button>
     <span class="status" id="status">Carico i dati…</span>
@@ -526,7 +529,18 @@ function loadState() {
 }
 let state = loadState();
 normalizeState();
-function saveState() { localStorage.setItem('tarkov-progress-' + profile, JSON.stringify(state)); }
+function saveState() {
+  const json = JSON.stringify(state);
+  if (lastSavedJson[profile] !== undefined && lastSavedJson[profile] !== json) {
+    state._updatedAt = Date.now(); setLocalMeta(profile, state._updatedAt);
+    localStorage.setItem('tarkov-progress-' + profile, JSON.stringify(state));
+    lastSavedJson[profile] = JSON.stringify(state);
+    scheduleSyncPush(false);
+    return;
+  }
+  localStorage.setItem('tarkov-progress-' + profile, json);
+  if (lastSavedJson[profile] === undefined) lastSavedJson[profile] = json;
+}
 function syncProfileUI() {
   const sel = document.querySelector('#profile'); if (sel) sel.value = profile;
   const lvl = document.querySelector('#level'); if (lvl) lvl.value = state.level || 1;
@@ -1906,6 +1920,132 @@ $('#profile').addEventListener('change', e => {
 });
 
 
+
+// ---------- sincronizzazione automatica progresso (Drive di Francesco) ----------
+// Nessun tasto: all'avvio e ogni minuto scarica, a ogni modifica carica.
+// Il ponte e' un piccolo script Google sul Drive di Francesco; l'indirizzo
+// sta in sync-config.json sul sito, cosi' si attiva senza aggiornare l'app.
+const SYNC_CONFIG_URL = 'sync-config.json';
+const SYNC_CODE = ((location.pathname.match(/colo-gianz-([a-z0-9]+)/) || [])[1] || '');
+let syncEndpoint = '';
+let syncPushTimer = null;
+let syncBusy = false;
+let syncPendingPush = false;
+const lastSavedJson = {};
+for (const p of PROFILES) { const j = localStorage.getItem('tarkov-progress-' + p); if (j) lastSavedJson[p] = j; }
+function syncStatus(text) { const el = document.getElementById('syncStatus'); if (el) el.textContent = text; }
+function progressScore(st) {
+  if (!st || typeof st !== 'object') return 0;
+  let n = 0;
+  n += Object.keys(st.doneTasks || {}).length * 10;
+  for (const v of Object.values(st.objCounts || {})) n += Math.min(+v || 0, 999);
+  for (const v of Object.values(st.hideoutLevels || {})) n += (+v || 0) * 10;
+  for (const v of Object.values(st.neededHave || {})) n += Math.min(+v || 0, 999);
+  n += Object.keys((st.objectives || {}).achievementDone || {}).length * 10;
+  n += Object.keys((st.trackline || {}).done || {}).length * 10;
+  return n;
+}
+function localMeta(p) { return +localStorage.getItem('tarkov-sync-meta-' + p) || 0; }
+function setLocalMeta(p, t) { try { localStorage.setItem('tarkov-sync-meta-' + p, String(t || 0)); } catch (e) {} }
+function profilePayload(p) {
+  const st = p === profile ? state : readProfileState(p);
+  if (!st) return null;
+  return { state: st, updatedAt: Math.max(localMeta(p), +st._updatedAt || 0), score: progressScore(st) };
+}
+async function syncFetchConfig() {
+  if (syncEndpoint) return syncEndpoint;
+  try {
+    const r = await fetch(SYNC_CONFIG_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return '';
+    const cfg = await r.json();
+    syncEndpoint = (cfg && cfg.endpoint) || '';
+  } catch (e) { syncEndpoint = ''; }
+  return syncEndpoint;
+}
+function applyRemoteProfile(p, remote) {
+  const local = profilePayload(p);
+  if (!remote || !remote.state) return false;
+  const remoteTime = +remote.updatedAt || 0;
+  const localTime = local ? local.updatedAt : 0;
+  const localScore = local ? local.score : 0;
+  const remoteScore = +remote.score || progressScore(remote.state);
+  // Prima sincronizzazione senza orari: vince chi ha piu' progresso, niente perdite.
+  if (!localTime && localScore > remoteScore) return false;
+  if (remoteTime <= localTime) return false;
+  try {
+    const cur = localStorage.getItem('tarkov-progress-' + p);
+    if (cur) localStorage.setItem('tarkov-progress-backup-' + p, cur);
+    localStorage.setItem('tarkov-progress-' + p, JSON.stringify(remote.state));
+  } catch (e) { return false; }
+  setLocalMeta(p, remoteTime);
+  lastSavedJson[p] = JSON.stringify(remote.state);
+  if (p === profile) {
+    state = loadState(); normalizeState(); syncProfileUI();
+    try { renderAll(); } catch (e) {}
+    try { renderTrackline(); } catch (e) {}
+  }
+  return true;
+}
+async function syncPull() {
+  if (syncBusy) return;
+  const ep = await syncFetchConfig();
+  if (!ep) { syncStatus('Sincronizzazione: in attesa di attivazione'); return; }
+  syncBusy = true;
+  try {
+    const r = await fetch(ep + '?code=' + encodeURIComponent(SYNC_CODE), { cache: 'no-store' });
+    const data = await r.json();
+    if (!data || !data.ok) throw new Error('risposta non valida');
+    let changed = false, needPush = false;
+    for (const p of PROFILES) {
+      const remote = (data.profiles || {})[p];
+      const local = profilePayload(p);
+      if (!remote && local && local.score > 0) needPush = true;
+      if (remote && local && !local.updatedAt && local.score > (+remote.score || 0)) needPush = true;
+      if (applyRemoteProfile(p, remote)) changed = true;
+    }
+    syncStatus('Sincronizzazione automatica attiva' + (changed ? ' · progresso allineato' : ''));
+    if (needPush) scheduleSyncPush(true);
+  } catch (e) {
+    syncStatus('Sincronizzazione: riprovo tra poco (progresso salvato qui)');
+  } finally { syncBusy = false; }
+}
+async function syncPush() {
+  const ep = await syncFetchConfig();
+  if (!ep) { syncStatus('Sincronizzazione: in attesa di attivazione'); return; }
+  if (syncBusy) { syncPendingPush = true; return; }
+  syncBusy = true;
+  try {
+    const profiles = {};
+    for (const p of PROFILES) { const pay = profilePayload(p); if (pay) profiles[p] = pay; }
+    const r = await fetch(ep, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ code: SYNC_CODE, profiles })
+    });
+    const data = await r.json();
+    if (!data || !data.ok) throw new Error('risposta non valida');
+    for (const p of PROFILES) applyRemoteProfile(p, (data.profiles || {})[p]);
+    syncStatus('Sincronizzazione automatica attiva · salvato ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }));
+  } catch (e) {
+    syncPendingPush = true;
+    syncStatus('Sincronizzazione: riprovo tra poco (progresso salvato qui)');
+  } finally {
+    syncBusy = false;
+    if (syncPendingPush) { syncPendingPush = false; scheduleSyncPush(false); }
+  }
+}
+function scheduleSyncPush(immediate) {
+  clearTimeout(syncPushTimer);
+  syncPushTimer = setTimeout(syncPush, immediate ? 300 : 2000);
+}
+function startAutoSync() {
+  syncPull();
+  setInterval(syncPull, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncPull(); });
+  window.addEventListener('focus', syncPull);
+  window.addEventListener('online', () => scheduleSyncPush(true));
+}
+
 // ---------- esporta / importa progresso (sito <-> app, stesso file) ----------
 const PROGRESS_FORMAT = 'tarkov-francesco-progress';
 function readProfileState(p) {
@@ -1962,6 +2102,7 @@ $('#btnSetupDone').addEventListener('click', () => { state.setupDone = true; sav
 syncProfileUI();
 try { renderTrackline(); } catch (e) { console.error(e); }
 loadData(false);
+startAutoSync();
 </script>
 <script>
 (function () {
