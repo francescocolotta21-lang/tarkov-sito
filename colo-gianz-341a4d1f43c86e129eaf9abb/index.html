@@ -155,9 +155,8 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   .updatebar { height:12px; background:#262b33; border-radius:7px; overflow:hidden; margin:16px 0 8px; }
   .updatebar > div { height:100%; width:0; background:#c8a24a; transition:width .25s ease; }
   .update-badge { display:inline-flex; align-items:center; gap:6px; background:#c8a24a; color:#14161a; border-radius:20px; padding:4px 10px; font-size:13px; font-weight:700; white-space:nowrap; }
-  .update-badge::before { content:''; width:8px; height:8px; border-radius:50%; background:#7a2d12; animation:updatePulse 1.6s ease-in-out infinite; }
+  .update-badge::before { content:''; width:8px; height:8px; border-radius:50%; background:#7a2d12;  }
   .update-badge.hidden { display:none; }
-  @keyframes updatePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
 
   details.traderbox { background:#171a20; border:1px solid #3a3f4a; border-left:4px solid #c8a24a; border-radius:10px; margin:0 0 14px; overflow:hidden; }
   details.traderbox > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:14px; padding:12px 14px; background:linear-gradient(90deg,#242832,#1b1e24 58%,#14161a); }
@@ -233,6 +232,24 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   #introOverlay video.playing { opacity:1; }
   #introHint { position:absolute; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:3; text-align:center;
     color:rgba(242,234,210,.85); font-size:13px; letter-spacing:.4px; text-shadow:0 1px 6px #000; pointer-events:none; }
+
+  /* Quest chiuse di base: riga compatta, dettagli solo aprendo la tendina.
+     content-visibility: il browser salta il rendering fuori schermo. */
+  details.questbox { background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:0; content-visibility:auto; contain-intrinsic-size:auto 54px; }
+  details.questbox.done { opacity:.55; } details.questbox.locked { opacity:.8; border-style:dashed; }
+  details.questbox.newunlock { border-color:#7a9a5b; box-shadow:0 0 0 1px #7a9a5b; }
+  details.questbox.searchhit { border-color:#c8a24a; }
+  details.questbox > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:9px; padding:9px 12px; min-height:44px; }
+  details.questbox > summary::-webkit-details-marker { display:none; }
+  details.questbox > summary input[type=checkbox] { width:19px; height:19px; accent-color:#c8a24a; cursor:pointer; flex:none; }
+  .qrowmain { min-width:0; flex:1; } .qrowmain .meta { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .qchev { color:#c8a24a; font-size:20px; flex:none; }
+  details.questbox[open] .qchev { transform:rotate(90deg); }
+  .qbody { padding:0 12px 12px 40px; }
+  .traderloyalty { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#1b1e24; border:1px solid #3d3626; border-radius:8px; padding:8px 12px; margin:10px 0 2px; }
+  .traderloyalty select { padding:4px 8px; }
+  details.traderbox { content-visibility:auto; contain-intrinsic-size:auto 90px; }
+  .grid { grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr)); }
 </style>
 </head>
 <body>
@@ -255,7 +272,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   function finish() {
     if (done) return; done = true;
     timers.forEach(clearTimeout);
-    try { video.pause(); } catch (e) {}
+    try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
     overlay.classList.add('leaving');
     document.body.classList.remove('intro-lock');
     setTimeout(function () { overlay.remove(); }, 500);
@@ -466,7 +483,7 @@ async function loadData(force) {
       if (!Array.isArray(DATA.achievements)) DATA.achievements = [];
       renderAll();
       status.textContent = 'Dati in cache del ' + new Date(DATA.fetchedAt).toLocaleString('it-IT') + '. Controllo aggiornamenti…';
-      if (DATA.version === 4 && DATA.mapDetails && Date.now() - DATA.fetchedAt < 5 * 60 * 1000) { status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT'); return; }
+      if (DATA.version === 4 && DATA.mapDetails && Date.now() - DATA.fetchedAt < 6 * 60 * 60 * 1000) { status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT'); return; }
     }
   }
   try {
@@ -597,15 +614,19 @@ let mapQuery = '';
 let onlyFavoriteMaps = false;
 let selectedMap = null; // {id, variant, key, label}
 let neededNextOnly = true;
-let openTraderBoxes = null; // null = prima apertura: apri il primo trader con quest sbloccate
+let openTraderBoxes = null;
+let openQuestBoxes = new Set(); // quest aperte a mano: di base tutte chiuse // null = prima apertura: apri il primo trader con quest sbloccate
 
+const TAB_RENDERERS = () => ({ quest: renderQuest, obiettivi: renderObjectives, hideout: renderHideout, needed: renderNeeded, prices: renderPrices, maps: renderMaps, trackline: renderTrackline, monitor: renderMonitor });
 function renderAll() {
   if (!DATA) return;
   $('#level').value = state.level;
   $('#setupBanner').classList.toggle('hidden', !!state.setupDone);
-  for (const render of [renderQuest, renderObjectives, renderHideout, renderNeeded, renderPrices, renderMaps, renderTrackline, renderMonitor]) {
-    try { render(); } catch (e) { console.error(e); }
-  }
+  // Leggera mentre giochi: si ridisegna solo la scheda visibile,
+  // le altre si aggiornano quando le apri (switchTab).
+  const active = document.querySelector('nav button.active');
+  const render = TAB_RENDERERS()[active ? active.dataset.tab : 'quest'] || renderQuest;
+  try { render(); } catch (e) { console.error(e); }
 }
 
 // ---------- vista Quest ----------
@@ -668,18 +689,24 @@ function questCardHtml(t, showTrader) {
   const statusLabel = done ? 'completata'
     : avail ? (st.unknowns.length ? 'prerequisiti noti ok · verifica in gioco' : 'sbloccata')
     : 'bloccata';
-  return `<div class="card ${done ? 'done' : ''} ${!done && !avail ? 'locked' : ''} ${lastUnlockedIds.includes(t.id) ? 'newunlock' : ''}">
-    <div class="qhead">
-      <input type="checkbox" data-task="${t.id}" ${done ? 'checked' : ''} title="Quest completata">
-      <div>
+  const searching = !!filters.q.trim();
+  const open = openQuestBoxes.has(t.id) || searching;
+  return `<details class="questbox ${done ? 'done' : ''} ${!done && !avail ? 'locked' : ''} ${lastUnlockedIds.includes(t.id) ? 'newunlock' : ''} ${searching ? 'searchhit' : ''}" data-quest-box="${t.id}" ${open ? 'open' : ''}>
+    <summary title="Apri per obiettivi, Wiki e mappa">
+      <input type="checkbox" data-task="${t.id}" ${done ? 'checked' : ''} title="Quest completata (senza aprire)">
+      <span class="qrowmain">
         <span class="qname">${esc(t.name)}</span>
         ${ll != null ? `<span class="badge loyalty">LL${ll}</span>` : '<span class="badge muted">LL non dichiarata</span>'}
+        ${t.kappa ? '<span class="badge kappa">Kappa</span>' : ''}${t.lightkeeper ? '<span class="badge kappa">Lightkeeper</span>' : ''}
+        ${lastUnlockedIds.includes(t.id) ? '<span class="badge fir">appena sbloccata</span>' : ''}${state.monitorDone && state.monitorDone[t.id] ? '<span class="badge fir">segnata dal monitor</span>' : ''}
+        <span class="meta" style="display:block">${showTrader ? esc(DATA.traders[t.trader] || '') + ' · ' : ''}${t.map ? esc(DATA.maps[t.map] || '') + ' · ' : ''}${t.minLevel > 0 ? 'livello ' + t.minLevel + '+' : 'livello non dichiarato'} · ${statusLabel}</span>
+      </span>
+      <span class="qchev">›</span>
+    </summary>
+    <div class="qbody">
         ${otherLoyalty.map(r => `<span class="badge loyalty">LL${r.value} ${esc(DATA.traders[r.trader] || '')}</span>`).join('')}
         ${(t.repReqs || []).map(r => `<span class="badge warn">rep. ${esc(r.method)} ${r.value} ${esc(DATA.traders[r.trader] || '')}</span>`).join('')}
-        ${t.kappa ? '<span class="badge kappa">Kappa</span>' : ''}${t.lightkeeper ? '<span class="badge kappa">Lightkeeper</span>' : ''}
         ${avail && st.unknowns.length ? '<span class="badge warn">da verificare</span>' : ''}
-        ${lastUnlockedIds.includes(t.id) ? '<span class="badge fir">appena sbloccata</span>' : ''}${state.monitorDone && state.monitorDone[t.id] ? '<span class="badge fir">segnata dal monitor</span>' : ''}
-        <div class="meta">${showTrader ? esc(DATA.traders[t.trader] || '') + ' · ' : ''}${t.map ? esc(DATA.maps[t.map] || '') + ' · ' : ''}${t.minLevel > 0 ? 'livello ' + t.minLevel + '+' : 'livello non dichiarato'} · ${statusLabel}</div>
         ${st.blockers.length && !done ? `<div class="meta">Manca: ${st.blockers.map(esc).join(' · ')}</div>` : ''}
         ${avail && st.unknowns.length ? `<div class="meta">Non verificato qui: ${st.unknowns.map(esc).join(' · ')}</div>` : ''}
         <div class="qactions">
@@ -689,8 +716,6 @@ function questCardHtml(t, showTrader) {
             return `<button class="small" data-open-map="${id}" data-quest="${t.id}">🗺 Mappa${questMapIds(t).length > 1 ? ' ' + esc(DATA.maps[id] || '') : ''}${pts ? ' · ' + pts + (pts === 1 ? ' punto quest' : ' punti quest') : ''}</button>`;
           }).join('')}
         </div>
-      </div>
-    </div>
     <ul class="obj">
     ${t.objectives.map(o => {
       const c = objCount(o), target = objTarget(o), complete = objComplete(o);
@@ -702,7 +727,7 @@ function questCardHtml(t, showTrader) {
           <button class="small" data-obj="${o.id}" data-delta="1" data-target="${target}">+</button>
         </span></li>`;
     }).join('')}
-    </ul></div>`;
+    </ul></div></details>`;
 }
 
 // Ordine di progressione chiaro, spunto generale dai tracker ordinati ma
@@ -785,7 +810,7 @@ function renderQuest() {
     <span class="status">${doneCount}/${DATA.tasks.length} completate · ${certainCount} sbloccate certe · ${availCount - certainCount} prerequisiti noti ok da verificare, al livello ${state.level} · ${list.length} mostrate · ordine: Ora → Prossime → Più avanti → Completate</span>
     <div class="progress"><div style="width:${DATA.tasks.length ? Math.round(doneCount / DATA.tasks.length * 100) : 0}%"></div></div>
   </div>
-  ${loyaltySettingsHtml()}`;
+  <p class="status" style="margin:0 0 10px">Quest chiuse di base: tocca una riga per obiettivi, Wiki e mappa. La loyalty si imposta dentro la tendina di ogni trader, separata per profilo ${profile === 'colo' ? 'Colo' : 'Gianz'}.</p>`;
   if (lastUnlockedIds.length) {
     const names = lastUnlockedIds.map(id => byId[id] ? byId[id].name : id);
     html += `<div class="banner">🔓 <b>Appena sbloccate:</b> ${names.map(esc).join(', ')}
@@ -817,7 +842,7 @@ function renderQuest() {
       .find(id => list.some(t => t.trader === id && isAvailable(t))) || (list[0] && list[0].trader);
     if (firstOpen) openTraderBoxes.add('trader:' + firstOpen);
   }
-  const groupHtml = (key, title, tasks, showTrader, bulk, portraitName) => {
+  const groupHtml = (key, title, tasks, showTrader, bulk, portraitName, traderId) => {
     const visIds = tasks.filter(t => !isDone(t)).map(t => t.id).join(',');
     const open = forceOpen || openTraderBoxes.has(key);
     return `<details class="traderbox" data-trader-box="${esc(key)}" ${open ? 'open' : ''}>
@@ -828,6 +853,10 @@ function renderQuest() {
         <span class="traderchev">›</span>
       </summary>
       <div class="traderbody">
+      ${traderId && ((DATA.traderMaxLoyalty || {})[traderId] || 1) >= 2 ? `<div class="traderloyalty"><b>Loyalty ${esc(DATA.traders[traderId] || '')}</b>
+        <label>Profilo ${profile === 'colo' ? 'Colo' : 'Gianz'}:
+        <select data-loyalty-trader="${traderId}">${Array.from({ length: Math.min(4, (DATA.traderMaxLoyalty || {})[traderId] || 4) }, (_, i) => i + 1).map(v => `<option value="${v}" ${profileLoyalty(traderId) === v ? 'selected' : ''}>LL${v}</option>`).join('')}</select></label>
+        <span class="status">Usata per le quest sbloccate di questo trader. Salvata separata per profilo.</span></div>` : ''}
       ${bulk && visIds ? `<div class="tradertools"><button class="small" data-bulk="${visIds}">Segna visibili come fatte</button></div>` : ''}
       ${loyaltySubgroupsHtml(tasks, showTrader)}
       </div></details>`;
@@ -857,8 +886,10 @@ function renderQuest() {
     return out;
   };
   html += `<div class="row" style="justify-content:flex-end;margin:0 0 12px">
-    <button class="small" id="btnOpenTraders">Apri tutto</button>
-    <button class="small" id="btnCloseTraders">Chiudi tutto</button></div>`;
+    <button class="small" id="btnOpenTraders">Apri trader</button>
+    <button class="small" id="btnCloseTraders">Chiudi trader</button>
+    <button class="small" id="btnOpenQuests">Apri quest</button>
+    <button class="small" id="btnCloseQuests">Chiudi quest</button></div>`;
   if (filters.group === 'loyalty') {
     const buckets = {};
     for (const t of list) (buckets[taskLoyalty(t) ?? 'none'] ||= []).push(t);
@@ -878,7 +909,7 @@ function renderQuest() {
         .sort((a, b) => traderRank(a[0]) - traderRank(b[0]) || (DATA.traders[a[0]] || '').localeCompare(DATA.traders[b[0]] || '')))
       html += groupHtml('trader:' + traderId, (DATA.traders[traderId] || traderId) +
         (((DATA.traderMaxLoyalty || {})[traderId] || 1) >= 2 ? ' · tua LL' + profileLoyalty(traderId) : ''),
-        tasks, false, true, DATA.traders[traderId] || traderId);
+        tasks, false, true, DATA.traders[traderId] || traderId, traderId);
   }
   el.innerHTML = html;
   const bind = (id, key, isCheck) => {
@@ -906,17 +937,27 @@ function renderQuest() {
   if (closeAllBtn) closeAllBtn.addEventListener('click', () => {
     el.querySelectorAll('[data-trader-box]').forEach(box => { box.open = false; openTraderBoxes.delete(box.dataset.traderBox); });
   });
+  el.querySelectorAll('[data-quest-box]').forEach(box => box.addEventListener('toggle', () => {
+    if (box.open) openQuestBoxes.add(box.dataset.questBox); else openQuestBoxes.delete(box.dataset.questBox);
+  }));
+  const openQuestsBtn = $('#btnOpenQuests'), closeQuestsBtn = $('#btnCloseQuests');
+  if (openQuestsBtn) openQuestsBtn.addEventListener('click', () => {
+    el.querySelectorAll('[data-quest-box]').forEach(box => { box.open = true; openQuestBoxes.add(box.dataset.questBox); });
+  });
+  if (closeQuestsBtn) closeQuestsBtn.addEventListener('click', () => {
+    el.querySelectorAll('[data-quest-box]').forEach(box => { box.open = false; openQuestBoxes.delete(box.dataset.questBox); });
+  });
   const clearBtn = $('#btnClearUnlocked');
   if (clearBtn) clearBtn.addEventListener('click', () => { lastUnlockedIds = []; renderQuest(); });
-  el.querySelectorAll('[data-task]').forEach(cb => cb.addEventListener('change', () => {
+  el.querySelectorAll('[data-task]').forEach(cb => { cb.addEventListener('click', e => e.stopPropagation()); cb.addEventListener('change', () => {
     const before = new Set(DATA.tasks.filter(isAvailable).map(t => t.id));
     if (cb.checked) state.doneTasks[cb.dataset.task] = true; else delete state.doneTasks[cb.dataset.task];
     saveState(); noteNewlyUnlocked(before); renderAll();
-  }));
+  }); });
   el.querySelectorAll('[data-obj]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.obj, target = +b.dataset.target;
     state.objCounts[id] = Math.max(0, Math.min(target, (state.objCounts[id] || 0) + (+b.dataset.delta)));
-    saveState(); renderQuest(); renderNeeded();
+    saveState(); renderQuest();
   }));
   el.querySelectorAll('[data-open-map]').forEach(b => b.addEventListener('click', () => {
     openMap(b.dataset.openMap, 'interactive', b.dataset.quest || null);
@@ -1187,10 +1228,7 @@ function switchTab(tab) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x.dataset.tab === tab));
   for (const name of ['quest', 'obiettivi', 'hideout', 'needed', 'prices', 'maps', 'trackline', 'monitor'])
     $('#tab-' + name).classList.toggle('hidden', name !== tab);
-  if (tab === 'maps') { try { renderMaps(); } catch (e) { console.error(e); } }
-  if (tab === 'trackline') { try { renderTrackline(); } catch (e) { console.error(e); } }
-  if (tab === 'obiettivi') { try { renderObjectives(); } catch (e) { console.error(e); } }
-  if (tab === 'monitor') { try { renderMonitor(); } catch (e) { console.error(e); } }
+  if (DATA) { const render = TAB_RENDERERS()[tab]; if (render) { try { render(); } catch (e) { console.error(e); } } }
 }
 function openMap(mapId, variant, questId) {
   const detail = mapDetailList().find(m => m.id === mapId);
@@ -1949,6 +1987,8 @@ let monitorImport = null;
 let monitorImportMode = 'all';
 let monitorImportSelected = new Set();
 let monitorImportBusy = false;
+let monitorImportFrom = ''; // punto di partenza: sessione log_...
+let monitorImportProfile = '';
 function monitorImportKey(x) { return x.key || [x.taskId, x.mode || 'unknown', x.profileKey || ''].join('|'); }
 function monitorImportRows() {
   if (!monitorImport || !Array.isArray(monitorImport.proposals)) return [];
@@ -1959,8 +1999,10 @@ function monitorImportRows() {
   });
 }
 function monitorImportVisibleRows() {
-  return monitorImportRows().filter(x => monitorImportMode === 'all'
-    || (monitorImportMode === 'unknown' ? !x.mode : x.mode === monitorImportMode));
+  return monitorImportRows().filter(x =>
+    (monitorImportMode === 'all' || (monitorImportMode === 'unknown' ? !x.mode : x.mode === monitorImportMode))
+    && (!monitorImportFrom || (x.session || '') >= monitorImportFrom)
+    && (!monitorImportProfile || (x.profileLabel || '') === monitorImportProfile));
 }
 function monitorImportHtml() {
   const batch = state.monitorImportBatch;
@@ -1998,13 +2040,28 @@ function monitorImportHtml() {
   const modeLabel = x => x.mode || 'modo non dichiarato nei log';
   return `<div class="card">
     <div class="qname">Quest trovate nei vecchi log: ${rows.length}</div>
-    <p class="status">Letti ${monitorImport.sessions || 0} avvii/sessioni e ${monitorImport.files || 0} file log.
+    <p class="status">Diagnosi: cartella <b>${esc(monitorImport.logsPath || '—')}</b> · sessioni trovate <b>${monitorImport.sessions || 0}</b>
+    (dalla più vecchia <b>${esc(monitorImport.oldestSession || '—')}</b> alla più recente <b>${esc(monitorImport.newestSession || '—')}</b>) ·
+    file log <b>${monitorImport.files || 0}</b>${monitorImport.fileCounts ? ` (notifications ${monitorImport.fileCounts.notifications || 0} · push-notifications ${monitorImport.fileCounts.pushNotifications || 0} · application ${monitorImport.fileCounts.application || 0})` : ''} ·
+    quest trovate <b>${rows.length}</b>.
     PvE: <b>${counts.PvE}</b> · PvP: <b>${counts.PvP}</b> · modo non dichiarato: <b>${counts.unknown}</b>.
+    ${rows.length ? '' : '<br><b>Nessuna quest completata nei log presenti.</b> Se le quest PvE sono più vecchie della sessione più vecchia qui sopra, quei log non ci sono più sul PC (puliti dal launcher o dal gioco): in quel caso vanno spuntate a mano una volta sola, poi il monitor segna le nuove.'}
     ${monitorImport.truncated ? '<span class="err">Lettura fermata per limite di sicurezza: elenco parziale.</span>' : ''}
     Le quest già segnate per <b>${profile === 'colo' ? 'Colo' : 'Gianz'}</b> sono marcate e non vengono toccate. Se il modo non è dichiarato, controlla tu l’elenco prima di confermare.</p>
     <p>
       ${[['all','Tutte'],['PvE','Solo PvE'],['PvP','Solo PvP'],['unknown','Modo non dichiarato']].map(([value,label]) =>
         `<button class="small ${monitorImportMode === value ? 'gold' : ''}" data-import-mode="${value}">${label} (${counts[value]})</button>`).join(' ')}
+    </p>
+    <p>
+      <label>Da sessione:
+        <select id="selImportFrom"><option value="">tutte (dalla più vecchia)</option>
+        ${(monitorImport.breakpoints || []).map(b => `<option value="${esc(b.session)}" ${monitorImportFrom === b.session ? 'selected' : ''}>${esc(b.session)}${b.version ? ' · v' + esc(b.version) : ''}${b.modes && b.modes.length ? ' · ' + esc(b.modes.join('/')) : ''}</option>`).join('')}
+        </select></label>
+      <label>Profilo gioco:
+        <select id="selImportProfile"><option value="">tutti</option>
+        ${[...new Set(rows.map(x => x.profileLabel).filter(Boolean))].map(p => `<option value="${esc(p)}" ${monitorImportProfile === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+        </select></label>
+      <span class="status">Punto di partenza tipo Read Past Logs: scegli sessione/versione e modo, poi conferma sul profilo attivo ${profile === 'colo' ? 'Colo' : 'Gianz'}.</span>
     </p>
     <p>
       <button class="small" id="btnMonitorImportSelectVisible" ${selectableVisible.length ? '' : 'disabled'}>Seleziona visibili</button>
@@ -2034,7 +2091,7 @@ function bindMonitorImport(el) {
       const result = await monitorBridge.importPastLogs();
       monitorImport = result;
       if (result && result.state) monitorState = result.state;
-      monitorImportMode = result && result.modeCounts && result.modeCounts.PvE ? 'PvE' : 'all';
+      monitorImportMode = result && result.modeCounts && result.modeCounts.PvE ? 'PvE' : 'all'; monitorImportFrom = ''; monitorImportProfile = '';
       monitorImportSelected = new Set(monitorImportRows()
         .filter(x => !x.alreadyDone && !x.unknownTask && (monitorImportMode === 'all' || x.mode === monitorImportMode))
         .map(x => x.key));
@@ -2050,6 +2107,10 @@ function bindMonitorImport(el) {
   el.querySelectorAll('[data-import-mode]').forEach(b => b.addEventListener('click', () => {
     monitorImportMode = b.dataset.importMode; renderMonitor();
   }));
+  const selFrom = $('#selImportFrom');
+  if (selFrom) selFrom.addEventListener('change', () => { monitorImportFrom = selFrom.value; renderMonitor(); });
+  const selProfile = $('#selImportProfile');
+  if (selProfile) selProfile.addEventListener('change', () => { monitorImportProfile = selProfile.value; renderMonitor(); });
   el.querySelectorAll('[data-import-key]').forEach(box => box.addEventListener('change', () => {
     if (box.checked) monitorImportSelected.add(box.dataset.importKey);
     else monitorImportSelected.delete(box.dataset.importKey);
@@ -2441,7 +2502,7 @@ function scheduleSyncPush(immediate) {
 }
 function startAutoSync() {
   syncPull();
-  setInterval(syncPull, 60000);
+  setInterval(() => { if (!document.hidden) syncPull(); }, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncPull(); });
   window.addEventListener('focus', syncPull);
   window.addEventListener('online', () => scheduleSyncPush(true));
