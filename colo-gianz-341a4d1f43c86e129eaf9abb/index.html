@@ -292,6 +292,9 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
     <button id="btnUpdateSite" title="Scarica l'ultima versione del sito senza cache. Il progresso Colo/Gianz resta salvato.">Aggiorna sito</button>
     <button id="btnIntroToggle" title="Animazione di apertura Colo e Gianz: accendila o spegnila. La scelta resta salvata in questo browser.">Intro: sì</button>
     <span class="versionbadge" id="siteVersion" title="Versione del sito che stai usando">Sito …</span>
+    <button id="btnExportProgress" title="Scarica un file con il progresso Colo e Gianz, da importare sul sito o nell'app">Esporta progresso</button>
+    <button id="btnImportProgress" title="Importa il file progresso esportato dal sito o dall'app. Sostituisce Colo e Gianz di qui, con conferma">Importa progresso</button>
+    <input type="file" id="importProgressFile" accept=".json,application/json" class="hidden">
     <button id="btnWipe" class="danger">Nuovo wipe</button>
     <span class="status" id="status">Carico i dati…</span>
   </div>
@@ -1901,6 +1904,53 @@ $('#profile').addEventListener('change', e => {
   normalizeState();
   syncProfileUI(); renderAll(); try { renderTrackline(); } catch (e) { console.error(e); }
 });
+
+
+// ---------- esporta / importa progresso (sito <-> app, stesso file) ----------
+const PROGRESS_FORMAT = 'tarkov-francesco-progress';
+function readProfileState(p) {
+  try { return JSON.parse(localStorage.getItem('tarkov-progress-' + p) || 'null'); } catch { return null; }
+}
+function exportProgress() {
+  saveState();
+  const payload = {
+    format: PROGRESS_FORMAT, version: 1, exportedAt: new Date().toISOString(),
+    activeProfile: profile,
+    intro: localStorage.getItem('tarkov-intro') || 'on',
+    profiles: { colo: readProfileState('colo'), gianz: readProfileState('gianz') }
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'progresso-tarkov-colo-gianz.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const st = $('#status'); if (st) st.textContent = 'Progresso esportato: file progresso-tarkov-colo-gianz.json (Colo + Gianz).';
+}
+function importProgressFile(file) {
+  if (!file) return;
+  file.text().then(text => {
+    let data;
+    try { data = JSON.parse(text); } catch { alert('File non leggibile: non è il file progresso giusto.'); return; }
+    if (!data || data.format !== PROGRESS_FORMAT || !data.profiles ||
+        (!data.profiles.colo && !data.profiles.gianz)) {
+      alert('Questo non sembra un file progresso di Tarkov di Francesco. Niente è stato cambiato.');
+      return;
+    }
+    const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('it-IT') : 'data sconosciuta';
+    if (!confirm('Importo il progresso esportato il ' + when + '?\nSostituisce i profili Colo e Gianz di qui. L\'operazione non si può annullare: se vuoi, prima esporta quello attuale.')) return;
+    for (const p of PROFILES) {
+      if (data.profiles[p]) localStorage.setItem('tarkov-progress-' + p, JSON.stringify(data.profiles[p]));
+    }
+    if (PROFILES.includes(data.activeProfile)) localStorage.setItem('tarkov-profile', data.activeProfile);
+    if (data.intro === 'on' || data.intro === 'off') localStorage.setItem('tarkov-intro', data.intro);
+    alert('Progresso importato. Ricarico con i profili nuovi.');
+    location.reload();
+  }).catch(e => alert('Importazione non riuscita: ' + e.message));
+}
+$('#btnExportProgress').addEventListener('click', exportProgress);
+$('#btnImportProgress').addEventListener('click', () => $('#importProgressFile').click());
+$('#importProgressFile').addEventListener('change', e => { importProgressFile(e.target.files[0]); e.target.value = ''; });
 
 $('#btnWipe').addEventListener('click', () => {
   if (!confirm('Nuovo wipe per il profilo ' + (profile === 'colo' ? 'Colo' : 'Gianz') + ': azzero quest, obiettivi quest, hideout, oggetti posseduti, sezione Obiettivi, achievement e trackline ending? L\'altro profilo non viene toccato.')) return;
