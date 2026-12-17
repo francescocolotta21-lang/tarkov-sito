@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tarkov Francesco">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://assets.tarkov.dev https://tarkov.dev data:; connect-src 'self' https://json.tarkov.dev https://assets.tarkov.dev">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://assets.tarkov.dev https://tarkov.dev data:; connect-src 'self' https://json.tarkov.dev https://assets.tarkov.dev; media-src 'self'">
 <title>Tarkov di Francesco</title>
 <link rel="icon" type="image/png" href="icon.png?v=__SITE_VERSION__">
 <link rel="apple-touch-icon" href="icon.png?v=__SITE_VERSION__">
@@ -188,9 +188,69 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
   .tl-count { display:inline-flex; align-items:center; gap:7px; margin:4px 14px 4px 0; }
   .tl-count button { padding:2px 10px; }
   .ok { color:#b5d69a; }
+
+  /* Apertura Colo & Gianz (video di Francesco) */
+  body.intro-lock { overflow:hidden; }
+  #introOverlay { position:fixed; inset:0; z-index:100; background:#05070a; cursor:pointer; opacity:1; transition:opacity .45s ease; }
+  #introOverlay.leaving { opacity:0; pointer-events:none; }
+  #introOverlay video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; background:#05070a; }
+  #introSkip { position:absolute; top:calc(14px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); z-index:2;
+    background:rgba(10,12,16,.72); color:#f2ead2; border:1px solid rgba(200,162,74,.85); border-radius:999px;
+    padding:9px 18px; font-size:15px; font-weight:700; backdrop-filter:blur(4px); }
+  #introSkip:hover { background:rgba(200,162,74,.9); color:#14161a; }
+  #introHint { position:absolute; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:2; text-align:center;
+    color:rgba(242,234,210,.85); font-size:13px; letter-spacing:.4px; text-shadow:0 1px 6px #000; pointer-events:none; }
 </style>
 </head>
 <body>
+<div id="introOverlay" class="hidden" role="button" aria-label="Animazione di apertura Colo e Gianz. Tocca per entrare nel tracker.">
+  <video id="introVideo" src="intro.mp4?v=__SITE_VERSION__" poster="intro-poster.jpg?v=__SITE_VERSION__" muted playsinline autoplay preload="auto" disablepictureinpicture></video>
+  <button id="introSkip" type="button">Salta &rsaquo;</button>
+  <div id="introHint">Tocca per entrare</div>
+</div>
+<script>
+(function () {
+  var overlay = document.getElementById('introOverlay');
+  var video = document.getElementById('introVideo');
+  var skip = document.getElementById('introSkip');
+  var KEY = 'tarkov-intro';
+  var done = false, timers = [];
+  function introEnabled() { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } }
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  function finish() {
+    if (done) return; done = true;
+    timers.forEach(clearTimeout);
+    try { video.pause(); } catch (e) {}
+    overlay.classList.add('leaving');
+    document.body.classList.remove('intro-lock');
+    setTimeout(function () { overlay.remove(); }, 500);
+  }
+  window.__tarkovIntro = {
+    enabled: introEnabled,
+    setEnabled: function (on) { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {} },
+    replay: function () { location.reload(); }
+  };
+  var seenThisSession = false;
+  try { seenThisSession = sessionStorage.getItem('tarkov-intro-seen') === '1'; } catch (e) {}
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!introEnabled() || seenThisSession || reduced) { overlay.remove(); return; }
+  try { sessionStorage.setItem('tarkov-intro-seen', '1'); } catch (e) {}
+  overlay.classList.remove('hidden');
+  document.body.classList.add('intro-lock');
+  overlay.addEventListener('click', finish);
+  skip.addEventListener('click', function (e) { e.stopPropagation(); finish(); });
+  document.addEventListener('keydown', function esc(e) {
+    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { finish(); document.removeEventListener('keydown', esc); }
+  });
+  video.addEventListener('ended', finish);
+  video.addEventListener('error', finish);
+  // Mai bloccare il sito: se il video non parte entro 3s, o comunque dopo 12s, si entra.
+  later(function () { if (video.paused || video.readyState < 2) finish(); }, 3000);
+  later(finish, 12000);
+  var playPromise = video.play();
+  if (playPromise && playPromise.catch) playPromise.catch(function () { /* poster + Salta restano; il timeout fa entrare */ });
+})();
+</script>
 <header>
   <div class="row">
     <img class="applogo" src="icon.png?v=__SITE_VERSION__" alt="Icona Tarkov di Francesco: robottino lavanda con casco tattico e mappa">
@@ -199,6 +259,7 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
     <label>Livello <input type="number" id="level" min="1" max="79" value="1"></label>
     <button id="btnData" class="gold">Aggiorna dati</button>
     <button id="btnUpdateSite" title="Scarica l'ultima versione del sito senza cache. Il progresso Colo/Gianz resta salvato.">Aggiorna sito</button>
+    <button id="btnIntroToggle" title="Animazione di apertura Colo e Gianz: accendila o spegnila. La scelta resta salvata in questo browser.">Intro: sì</button>
     <span class="versionbadge" id="siteVersion" title="Versione del sito che stai usando">Sito v…</span>
     <button id="btnWipe" class="danger">Nuovo wipe</button>
     <span class="status" id="status">Carico i dati…</span>
@@ -1563,6 +1624,25 @@ $('#btnSetupDone').addEventListener('click', () => { state.setupDone = true; sav
 syncProfileUI();
 try { renderTrackline(); } catch (e) { console.error(e); }
 loadData(false);
+</script>
+<script>
+(function () {
+  var btn = document.getElementById('btnIntroToggle');
+  if (!btn || !window.__tarkovIntro) return;
+  function label() { btn.textContent = 'Intro: ' + (window.__tarkovIntro.enabled() ? 'sì' : 'no'); }
+  label();
+  btn.addEventListener('click', function () {
+    if (window.__tarkovIntro.enabled()) {
+      window.__tarkovIntro.setEnabled(false);
+      label();
+    } else {
+      window.__tarkovIntro.setEnabled(true);
+      try { sessionStorage.removeItem('tarkov-intro-seen'); } catch (e) {}
+      label();
+      location.reload(); // riaccendendola la rivedi subito
+    }
+  });
+})();
 </script>
 </body>
 </html>
