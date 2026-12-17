@@ -172,6 +172,12 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   details.traderbox[open] .traderchev { transform:rotate(90deg); }
   .traderbody { padding:4px 14px 14px; }
   .tradertools { display:flex; justify-content:flex-end; margin:8px 0 2px; }
+  .progresshead { color:#e8c97a; font-size:15px; margin:16px 0 8px; display:flex; gap:8px; align-items:center; }
+  .progresshead .status { font-weight:400; }
+  .monitor-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+  .monitor-path { word-break:break-all; background:#101216; border:1px solid #2e333d; border-radius:8px; padding:9px 11px; }
+  .monitor-event { display:flex; gap:10px; align-items:flex-start; border-top:1px solid #262b33; padding:9px 0; }
+  .monitor-event:first-child { border-top:none; }
   .neededphase { color:#e8c97a; margin:24px 0 6px; font-size:19px; }
   .needednote { color:#a9a698; margin:0 0 10px; line-height:1.45; }
   @media (max-width:640px) { .grid { grid-template-columns:1fr; } .traderportrait { width:72px; height:50px; flex-basis:72px; font-size:18px; } .tradername { font-size:18px; } table { display:block; overflow-x:auto; } }
@@ -326,6 +332,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
     <button data-tab="prices">Prezzi flea</button>
     <button data-tab="maps">Mappe</button>
     <button data-tab="trackline">Trackline ending</button>
+    <button data-tab="monitor" id="tabBtnMonitor" class="hidden">Monitor log</button>
   </nav>
 </header>
 <main>
@@ -342,6 +349,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   <section id="tab-prices" class="hidden"></section>
   <section id="tab-maps" class="hidden"></section>
   <section id="tab-trackline" class="hidden"></section>
+  <section id="tab-monitor" class="hidden"></section>
 </main>
 
 <footer>
@@ -357,7 +365,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   <a href="https://questberry.app/guides/escape-from-tarkov/story-chapters/" target="_blank" rel="noopener">Questberry</a>):
   tarkov.dev non espone capitoli/scelte, i requisiti possono cambiare a ogni patch e i dati contestati sono marcati «da verificare». Nessun testo di guide copiato.
   Obiettivi: Kappa dalle quest marcate kappaRequired da tarkov.dev più i loro prerequisiti; Lightkeeper derivato dalle quest del trader Lightkeeper più prerequisiti (la fonte al momento non marca lightkeeperRequired: conteggi da verificare dopo il rework loyalty/prerequisiti). Achievement dai dati tarkov.dev (nome, descrizione, rarità, percentuale giocatori), spunte manuali per profilo.
-  Progresso salvato solo in questo browser, separato per profilo (Colo/Gianz): se cambi browser o cancelli i dati del sito, il progresso si perde.
+  Progresso salvato solo in questo browser, separato per profilo (Colo/Gianz): se cambi browser o cancelli i dati del sito, il progresso si perde. Sul sito le quest restano manuali: il monitor log esiste solo nell'app PC.
 </footer>
 <script>
 'use strict';
@@ -370,7 +378,8 @@ const fmt = n => (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString(
 const PROFILES = ['colo', 'gianz'];
 let profile = localStorage.getItem('tarkov-profile');
 if (!PROFILES.includes(profile)) profile = 'colo';
-function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [], trackline: freshTrackline(), objectives: freshObjectives() }; }
+function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [], trackline: freshTrackline(), objectives: freshObjectives(), monitorDone: {}, monitorEvents: [], monitorStats: freshMonitorStats() }; }
+function freshMonitorStats() { return { raids: 0, exits: 0, started: 0, finished: 0, failed: 0, maps: {}, lastMap: '', lastEventAt: 0 }; }
 function freshObjectives() { return { goal: 'kappa', achievementDone: {} }; }
 function freshTrackline() { return { target: 'open', mode: 'pvp', spoiler: 0, done: {}, choices: {}, evidenceMajor: 0, evidenceMinor: 0, survivorDeadline: 0 }; }
 function normalizeState() {
@@ -381,6 +390,10 @@ function normalizeState() {
   for (const k of Object.keys(d)) if (tl[k] == null) tl[k] = d[k];
   if (!tl.done || typeof tl.done !== 'object') tl.done = {};
   if (!tl.choices || typeof tl.choices !== 'object') tl.choices = {};
+  if (!Array.isArray(state.monitorEvents)) state.monitorEvents = [];
+  if (!state.monitorStats || typeof state.monitorStats !== 'object') state.monitorStats = freshMonitorStats();
+  for (const k of ['raids','exits','started','finished','failed','lastEventAt']) if (!Number.isFinite(state.monitorStats[k])) state.monitorStats[k] = 0;
+  if (!state.monitorStats.maps || typeof state.monitorStats.maps !== 'object') state.monitorStats.maps = {};
   if (!state.objectives || typeof state.objectives !== 'object') state.objectives = freshObjectives();
   if (!state.objectives.achievementDone || typeof state.objectives.achievementDone !== 'object') state.objectives.achievementDone = {};
   if (!['kappa','lightkeeper','finale','achievement'].includes(state.objectives.goal)) state.objectives.goal = 'kappa';
@@ -589,14 +602,17 @@ function renderAll() {
   if (!DATA) return;
   $('#level').value = state.level;
   $('#setupBanner').classList.toggle('hidden', !!state.setupDone);
-  for (const render of [renderQuest, renderObjectives, renderHideout, renderNeeded, renderPrices, renderMaps, renderTrackline]) {
+  for (const render of [renderQuest, renderObjectives, renderHideout, renderNeeded, renderPrices, renderMaps, renderTrackline, renderMonitor]) {
     try { render(); } catch (e) { console.error(e); }
   }
 }
 
 // ---------- vista Quest ----------
+const TRADER_ORDER = ['Prapor','Therapist','Skier','Peacekeeper','Mechanic','Ragman','Jaeger','Fence','Ref','BTR Driver','BTR','Lightkeeper'];
+function traderRank(id) { const i = TRADER_ORDER.indexOf(DATA.traders[id] || ''); return i < 0 ? 99 : i; }
 function traderOptions() {
-  const ids = [...new Set(DATA.tasks.map(t => t.trader))];
+  const ids = [...new Set(DATA.tasks.map(t => t.trader))]
+    .sort((a, b) => traderRank(a) - traderRank(b) || (DATA.traders[a] || '').localeCompare(DATA.traders[b] || ''));
   return ids.map(id => `<option value="${id}" ${filters.trader === id ? 'selected' : ''}>${esc(DATA.traders[id] || id)}</option>`).join('');
 }
 function mapOptions() {
@@ -661,7 +677,7 @@ function questCardHtml(t, showTrader) {
         ${(t.repReqs || []).map(r => `<span class="badge warn">rep. ${esc(r.method)} ${r.value} ${esc(DATA.traders[r.trader] || '')}</span>`).join('')}
         ${t.kappa ? '<span class="badge kappa">Kappa</span>' : ''}${t.lightkeeper ? '<span class="badge kappa">Lightkeeper</span>' : ''}
         ${avail && st.unknowns.length ? '<span class="badge warn">da verificare</span>' : ''}
-        ${lastUnlockedIds.includes(t.id) ? '<span class="badge fir">appena sbloccata</span>' : ''}
+        ${lastUnlockedIds.includes(t.id) ? '<span class="badge fir">appena sbloccata</span>' : ''}${state.monitorDone && state.monitorDone[t.id] ? '<span class="badge fir">segnata dal monitor</span>' : ''}
         <div class="meta">${showTrader ? esc(DATA.traders[t.trader] || '') + ' · ' : ''}${t.map ? esc(DATA.maps[t.map] || '') + ' · ' : ''}${t.minLevel > 0 ? 'livello ' + t.minLevel + '+' : 'livello non dichiarato'} · ${statusLabel}</div>
         ${st.blockers.length && !done ? `<div class="meta">Manca: ${st.blockers.map(esc).join(' · ')}</div>` : ''}
         ${avail && st.unknowns.length ? `<div class="meta">Non verificato qui: ${st.unknowns.map(esc).join(' · ')}</div>` : ''}
@@ -687,6 +703,59 @@ function questCardHtml(t, showTrader) {
     }).join('')}
     </ul></div>`;
 }
+
+// Ordine di progressione chiaro, spunto generale dai tracker ordinati ma
+// calcolo nostro dai dati tarkov.dev: prima cio' che puoi fare ora, poi le
+// prossime (prerequisiti fatti o una sola quest mancante gia' sbloccata),
+// poi il resto e in fondo le completate. Dentro ogni fascia: loyalty,
+// livello effettivo (dichiarato o ereditato dai prerequisiti), profondita'
+// della catena, quanti prerequisiti mancano, quante quest sblocca.
+function progressionMaps() {
+  const byId = taskById();
+  const unlocks = {};
+  for (const t of DATA.tasks) for (const req of t.reqs || []) unlocks[req] = (unlocks[req] || 0) + 1;
+  const memo = {};
+  const info = (task, seen = new Set()) => {
+    if (!task) return { level: 0, depth: 0 };
+    if (memo[task.id]) return memo[task.id];
+    if (seen.has(task.id)) return { level: task.minLevel || 0, depth: 0 };
+    seen.add(task.id);
+    let level = task.minLevel || 0, depth = 0;
+    for (const req of (task.reqs || []).map(id => byId[id]).filter(Boolean)) {
+      const p = info(req, new Set(seen));
+      level = Math.max(level, p.level);
+      depth = Math.max(depth, p.depth + 1);
+    }
+    return memo[task.id] = { level, depth };
+  };
+  const phase = task => {
+    const st = questStatus(task);
+    if (st.done) return 3;
+    if (st.unlocked) return 0;
+    const missing = (task.reqs || []).filter(id => !state.doneTasks[id]);
+    if (!missing.length) return 1;
+    if (missing.length === 1 && byId[missing[0]] && isAvailable(byId[missing[0]])) return 1;
+    return 2;
+  };
+  const compare = (a, b) => {
+    const pa = phase(a), pb = phase(b);
+    if (pa !== pb) return pa - pb;
+    const ia = info(a), ib = info(b);
+    return (taskLoyalty(a) ?? 1) - (taskLoyalty(b) ?? 1)
+      || (ia.level || 99) - (ib.level || 99)
+      || ia.depth - ib.depth
+      || (a.reqs || []).filter(id => !state.doneTasks[id]).length - (b.reqs || []).filter(id => !state.doneTasks[id]).length
+      || (unlocks[b.id] || 0) - (unlocks[a.id] || 0)
+      || a.name.localeCompare(b.name);
+  };
+  return { byId, info, phase, compare };
+}
+const PROGRESSION_PHASES = [
+  [0, '▶ Ora', 'sbloccate o prerequisiti noti ok'],
+  [1, '⏭ Prossime', 'manca poco: livello, loyalty o una quest gia\u2019 sbloccata'],
+  [2, 'Più avanti', 'catena ancora lunga'],
+  [3, '✓ Completate', 'in fondo, per non confonderle con quelle da fare']
+];
 function renderQuest() {
   const el = $('#tab-quest');
   const doneCount = DATA.tasks.filter(isDone).length;
@@ -712,7 +781,7 @@ function renderQuest() {
     <label><input type="checkbox" id="fKappa" ${filters.kappa ? 'checked' : ''}> Kappa</label>
     <label><input type="checkbox" id="fLK" ${filters.lightkeeper ? 'checked' : ''}> Lightkeeper</label>
     <label><input type="checkbox" id="fHideDone" ${filters.hideDone ? 'checked' : ''}> Nascondi completate</label>
-    <span class="status">${doneCount}/${DATA.tasks.length} completate · ${certainCount} sbloccate certe · ${availCount - certainCount} prerequisiti noti ok da verificare, al livello ${state.level} · ${list.length} mostrate</span>
+    <span class="status">${doneCount}/${DATA.tasks.length} completate · ${certainCount} sbloccate certe · ${availCount - certainCount} prerequisiti noti ok da verificare, al livello ${state.level} · ${list.length} mostrate · ordine: Ora → Prossime → Più avanti → Completate</span>
     <div class="progress"><div style="width:${DATA.tasks.length ? Math.round(doneCount / DATA.tasks.length * 100) : 0}%"></div></div>
   </div>
   ${loyaltySettingsHtml()}`;
@@ -722,11 +791,8 @@ function renderQuest() {
       <button class="small" id="btnClearUnlocked" style="margin-left:8px">Ok</button></div>`;
   }
   if (!list.length) html += '<p class="status">Nessuna quest con questi filtri.</p>';
-  const rank = t => { const st = questStatus(t);
-    return st.done ? 3 : st.unlocked ? (st.unknowns.length ? 1 : 0) : 2; };
-  const sortTasks = tasks => tasks.sort((a, b) =>
-    rank(a) - rank(b) || (taskLoyalty(a) ?? 1) - (taskLoyalty(b) ?? 1) ||
-    a.minLevel - b.minLevel || a.name.localeCompare(b.name));
+  const progression = progressionMaps();
+  const sortTasks = tasks => tasks.sort(progression.compare);
   const traderInitials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const TRADER_PHOTOS = {
     'btr': ['traders/btr.jpg', '50% 45%'],
@@ -765,9 +831,18 @@ function renderQuest() {
       ${loyaltySubgroupsHtml(tasks, showTrader)}
       </div></details>`;
   };
+  const phaseGroupsHtml = (tasks, showTrader) => {
+    let out = '';
+    for (const [phase, title, note] of PROGRESSION_PHASES) {
+      const bucket = sortTasks(tasks.filter(t => progression.phase(t) === phase));
+      if (!bucket.length) continue;
+      out += `<h4 class="progresshead">${title} <span class="status">${bucket.length} · ${note}</span></h4>
+        <div class="grid">${bucket.map(t => questCardHtml(t, showTrader)).join('')}</div>`;
+    }
+    return out;
+  };
   const loyaltySubgroupsHtml = (tasks, showTrader) => {
-    if (filters.group === 'trader')
-      return '<div class="grid">' + sortTasks([...tasks]).map(t => questCardHtml(t, showTrader)).join('') + '</div>';
+    if (filters.group === 'trader') return phaseGroupsHtml(tasks, showTrader);
     const buckets = {};
     for (const t of tasks) (buckets[taskLoyalty(t) ?? 'none'] ||= []).push(t);
     let out = '';
@@ -776,7 +851,7 @@ function renderQuest() {
       if (!bucket || !bucket.length) continue;
       out += `<h3 class="loyalty">${key === 'none' ? 'Loyalty non dichiarata / LL1' : 'Loyalty ' + key}
         <span class="status">${bucket.filter(isDone).length}/${bucket.length} · ${bucket.filter(isAvailable).length} sbloccate</span></h3>
-        <div class="grid">${sortTasks([...bucket]).map(t => questCardHtml(t, showTrader)).join('')}</div>`;
+        ${phaseGroupsHtml(bucket, showTrader)}`;
     }
     return out;
   };
@@ -799,7 +874,7 @@ function renderQuest() {
     const byTrader = {};
     for (const t of list) (byTrader[t.trader] ||= []).push(t);
     for (const [traderId, tasks] of Object.entries(byTrader)
-        .sort((a, b) => (DATA.traders[a[0]] || '').localeCompare(DATA.traders[b[0]] || '')))
+        .sort((a, b) => traderRank(a[0]) - traderRank(b[0]) || (DATA.traders[a[0]] || '').localeCompare(DATA.traders[b[0]] || '')))
       html += groupHtml('trader:' + traderId, (DATA.traders[traderId] || traderId) +
         (((DATA.traderMaxLoyalty || {})[traderId] || 1) >= 2 ? ' · tua LL' + profileLoyalty(traderId) : ''),
         tasks, false, true, DATA.traders[traderId] || traderId);
@@ -1109,11 +1184,12 @@ function questPointsOnMap(t, mapId) {
 }
 function switchTab(tab) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x.dataset.tab === tab));
-  for (const name of ['quest', 'obiettivi', 'hideout', 'needed', 'prices', 'maps', 'trackline'])
+  for (const name of ['quest', 'obiettivi', 'hideout', 'needed', 'prices', 'maps', 'trackline', 'monitor'])
     $('#tab-' + name).classList.toggle('hidden', name !== tab);
   if (tab === 'maps') { try { renderMaps(); } catch (e) { console.error(e); } }
   if (tab === 'trackline') { try { renderTrackline(); } catch (e) { console.error(e); } }
   if (tab === 'obiettivi') { try { renderObjectives(); } catch (e) { console.error(e); } }
+  if (tab === 'monitor') { try { renderMonitor(); } catch (e) { console.error(e); } }
 }
 function openMap(mapId, variant, questId) {
   const detail = mapDetailList().find(m => m.id === mapId);
@@ -1859,6 +1935,200 @@ function renderPrices() {
   const n = $('#pQ');
   n.addEventListener('input', () => { priceQuery = n.value; renderPrices(); const s = $('#pQ'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
 }
+
+// ---------- Monitor log (solo app PC) ----------
+// Il sito non ha il ponte Electron: la scheda resta nascosta e le quest sono
+// manuali. Nell'app il processo principale legge solo nuove righe dei file
+// Logs scritti dal gioco e manda qui eventi piccoli (quest finita, mappa...).
+const monitorBridge = window.tarkovMonitor || null;
+let monitorState = null;
+let monitorBanner = '';
+function monitorTime(ts) {
+  return ts ? new Date(ts).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'mai';
+}
+function monitorSound() {
+  if (!monitorState || monitorState.sound === false) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = monitorSound.ctx || (monitorSound.ctx = new Ctx());
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    [660, 880].forEach((freq, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.value = freq; osc.type = 'sine';
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + i * 0.16 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.16 + 0.15);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.16); osc.stop(ctx.currentTime + i * 0.16 + 0.17);
+    });
+  } catch (e) { /* audio opzionale: mai bloccare il monitor */ }
+}
+function applyMonitorEvent(ev) {
+  if (!ev || !DATA) return;
+  normalizeState();
+  if ((state.monitorEvents || []).some(x => x.id === ev.id)) return;
+  const byId = taskById();
+  const task = ev.taskId ? byId[ev.taskId] : null;
+  const record = {
+    id: ev.id, type: ev.type, taskId: ev.taskId || '', taskName: task ? task.name : '',
+    map: ev.map || '', at: ev.at || Date.now(), receivedAt: ev.receivedAt || Date.now(),
+    profile, undone: false, alreadyDone: false, unknown: !!(ev.taskId && !task)
+  };
+  const stats = state.monitorStats;
+  stats.lastEventAt = record.receivedAt;
+  let changed = true;
+  if (ev.type === 'task-finished') {
+    stats.finished++;
+    if (task && !state.doneTasks[task.id]) {
+      const before = new Set(DATA.tasks.filter(isAvailable).map(t => t.id));
+      state.doneTasks[task.id] = true;
+      state.monitorDone[task.id] = { at: record.at, eventId: ev.id };
+      noteNewlyUnlocked(before);
+      monitorBanner = '✅ Monitor: quest completata e segnata per ' + (profile === 'colo' ? 'Colo' : 'Gianz') + ': ' + task.name;
+      monitorSound();
+    } else if (task) {
+      record.alreadyDone = true;
+      monitorBanner = 'Monitor: quest già segnata, nessuna modifica: ' + task.name;
+    } else {
+      monitorBanner = 'Monitor: quest completata nei log ma non trovata nei dati tarkov.dev. Resta manuale.';
+    }
+  } else if (ev.type === 'task-started') {
+    stats.started++;
+    monitorBanner = task ? 'Monitor: quest iniziata: ' + task.name : 'Monitor: quest iniziata non riconosciuta nei dati.';
+  } else if (ev.type === 'task-failed') {
+    stats.failed++;
+    monitorBanner = task ? '⚠ Monitor: quest fallita: ' + task.name + '. Non ho tolto nessuna spunta.' : 'Monitor: quest fallita non riconosciuta nei dati.';
+    monitorSound();
+  } else if (ev.type === 'raid-map') {
+    stats.raids++;
+    stats.lastMap = ev.map || '';
+    if (ev.map) stats.maps[ev.map] = (stats.maps[ev.map] || 0) + 1;
+    monitorBanner = 'Monitor: raid rilevato su ' + (ev.map || 'mappa sconosciuta') + '.';
+  } else if (ev.type === 'raid-started') {
+    stats.raids++;
+    monitorBanner = 'Monitor: raid iniziato.';
+  } else if (ev.type === 'raid-exited') {
+    stats.exits++;
+    monitorBanner = 'Monitor: uscita dal raid rilevata.';
+  } else if (ev.type === 'profile-selected') {
+    monitorBanner = 'Monitor: profilo di gioco selezionato nei log. Le quest finite andranno al profilo attivo qui: ' + (profile === 'colo' ? 'Colo' : 'Gianz') + '.';
+  } else changed = false;
+  if (!changed) return;
+  state.monitorEvents = [record, ...(state.monitorEvents || [])].slice(0, 60);
+  saveState();
+  renderAll();
+}
+function renderMonitor() {
+  const btn = document.getElementById('tabBtnMonitor');
+  const el = $('#tab-monitor');
+  if (!el) return;
+  if (!monitorBridge) {
+    if (btn) btn.classList.add('hidden');
+    el.innerHTML = '<div class="banner">Il monitor log è solo nell’app PC. Qui sul sito le quest restano manuali.</div>';
+    return;
+  }
+  if (btn) btn.classList.remove('hidden');
+  if (!DATA) { el.innerHTML = '<p class="status">Carico i dati…</p>'; return; }
+  normalizeState();
+  const st = monitorState || {};
+  const stats = state.monitorStats;
+  const events = (state.monitorEvents || []).filter(x => x.profile === profile).slice(0, 30);
+  const eventLabel = x => x.type === 'task-finished' ? 'Quest completata'
+    : x.type === 'task-started' ? 'Quest iniziata'
+    : x.type === 'task-failed' ? 'Quest fallita'
+    : x.type === 'raid-map' ? 'Raid su ' + (x.map || 'mappa sconosciuta')
+    : x.type === 'raid-started' ? 'Raid iniziato'
+    : x.type === 'raid-exited' ? 'Uscita dal raid'
+    : x.type === 'profile-selected' ? 'Profilo gioco selezionato' : x.type;
+  el.innerHTML = `
+    ${monitorBanner ? `<div class="banner">${esc(monitorBanner)} <button class="small" id="btnMonitorBannerOk" style="margin-left:8px">Ok</button></div>` : ''}
+    <div class="banner"><b>Monitor log dentro l’app.</b> Legge solo le <b>nuove righe</b> dei file che Escape from Tarkov scrive nella cartella <b>Logs</b>.
+    Niente memoria del gioco, niente overlay, niente automazioni in raid. Le quest già finite prima di accenderlo non vengono ripescate dai vecchi log.
+    Le quest finite vanno al profilo attivo qui sopra: ora <b>${profile === 'colo' ? 'Colo' : 'Gianz'}</b>.</div>
+    <div class="monitor-grid">
+      <div class="card">
+        <div class="qname">${st.enabled ? '🟢 Monitor acceso' : '⚪ Monitor spento'}</div>
+        <p class="status">${esc(st.message || 'Apri questa scheda per controllare lo stato.')}</p>
+        ${st.error ? `<p class="err">${esc(st.error)}</p>` : ''}
+        <p><button id="btnMonitorToggle" class="${st.enabled ? '' : 'gold'}">${st.enabled ? 'Spegni monitor' : 'Accendi monitor'}</button>
+        <button id="btnMonitorScan">Controlla ora</button></p>
+        <label><input type="checkbox" id="chkMonitorSound" ${st.sound === false ? '' : 'checked'}> Suono quando segna una quest</label>
+        <div class="meta">Ultima lettura log: ${monitorTime(st.lastReadAt)} · ultimo evento: ${monitorTime(st.lastEventAt)} · file seguiti: ${st.filesWatched || 0}</div>
+        <div class="meta">Ultimo file letto: ${st.lastFile ? esc(st.lastFile) : 'nessuno ancora'}</div>
+      </div>
+      <div class="card">
+        <div class="qname">Cartella log Tarkov</div>
+        <p class="status">Di solito è dentro la cartella di installazione, sottocartella <b>Logs</b>. Se la rilevazione automatica non la trova, sceglila tu.</p>
+        <div class="monitor-path">${esc(st.logsPath || 'Nessuna cartella scelta')}</div>
+        ${st.detectedPath && st.detectedPath !== st.logsPath ? `<p class="status">Rilevata automaticamente: ${esc(st.detectedPath)}</p>` : ''}
+        <p><button id="btnMonitorChoose">Scegli cartella Logs…</button>
+        ${st.detectedPath ? '<button id="btnMonitorDetected">Usa cartella rilevata</button>' : ''}</p>
+        <p class="status">Se la cartella è sbagliata o il formato log cambia, l’app lo dice qui e le quest restano manuali. Nessun crash.</p>
+      </div>
+      <div class="card">
+        <div class="qname">Statistiche locali · ${profile === 'colo' ? 'Colo' : 'Gianz'}</div>
+        <p class="status">Solo da eventi visti dal monitor su questo PC, salvate nel profilo.</p>
+        <p>Raid rilevati: <b>${stats.raids}</b> · uscite raid: <b>${stats.exits}</b><br>
+        Quest iniziate: <b>${stats.started}</b> · completate: <b>${stats.finished}</b> · fallite: <b>${stats.failed}</b><br>
+        Ultima mappa: <b>${esc(stats.lastMap || '—')}</b></p>
+        <p class="status">${Object.entries(stats.maps || {}).sort((a,b)=>b[1]-a[1]).map(([m,n]) => esc(m) + ': ' + n).join(' · ') || 'Nessuna mappa ancora rilevata.'}</p>
+      </div>
+    </div>
+    <h2 class="trader">Eventi dal monitor</h2>
+    <div class="card">
+      ${events.length ? events.map(x => `<div class="monitor-event">
+        <div style="flex:1"><b>${esc(eventLabel(x))}</b>${x.taskName ? ' · ' + esc(x.taskName) : ''}${x.unknown ? ' · <span class="err">non trovata nei dati, resta manuale</span>' : ''}${x.alreadyDone ? ' · già segnata' : ''}${x.undone ? ' · annullata' : ''}
+        <div class="meta">${monitorTime(x.at)}</div></div>
+        ${x.type === 'task-finished' && x.taskId && !x.undone && state.monitorDone[x.taskId] ? `<button class="small" data-monitor-undo="${esc(x.id)}">Annulla spunta</button>` : ''}
+      </div>`).join('') : '<p class="status">Nessun evento ancora. Accendi il monitor, lascia l’app aperta anche minimizzata, gioca e completa una quest: qui compare la spunta automatica.</p>'}
+    </div>`;
+  const ok = $('#btnMonitorBannerOk');
+  if (ok) ok.addEventListener('click', () => { monitorBanner = ''; renderMonitor(); });
+  $('#btnMonitorToggle').addEventListener('click', async () => {
+    monitorState = st.enabled ? await monitorBridge.stop() : await monitorBridge.start();
+    renderMonitor();
+  });
+  $('#btnMonitorScan').addEventListener('click', async () => { monitorState = await monitorBridge.scanNow(); renderMonitor(); });
+  $('#chkMonitorSound').addEventListener('change', async e => {
+    monitorState = await monitorBridge.configure({ sound: e.target.checked });
+    if (e.target.checked) monitorSound();
+    renderMonitor();
+  });
+  $('#btnMonitorChoose').addEventListener('click', async () => {
+    const chosen = await monitorBridge.chooseFolder();
+    if (chosen && chosen.state) monitorState = chosen.state;
+    renderMonitor();
+  });
+  const detected = $('#btnMonitorDetected');
+  if (detected) detected.addEventListener('click', async () => {
+    monitorState = await monitorBridge.configure({ logsPath: st.detectedPath });
+    renderMonitor();
+  });
+  el.querySelectorAll('[data-monitor-undo]').forEach(b => b.addEventListener('click', () => {
+    const record = (state.monitorEvents || []).find(x => x.id === b.dataset.monitorUndo);
+    if (!record || !record.taskId) return;
+    delete state.doneTasks[record.taskId];
+    delete state.monitorDone[record.taskId];
+    record.undone = true;
+    monitorBanner = 'Spunta monitor annullata: ' + (record.taskName || record.taskId);
+    saveState(); renderAll();
+  }));
+}
+if (monitorBridge) {
+  const btn = document.getElementById('tabBtnMonitor');
+  if (btn) btn.classList.remove('hidden');
+  monitorBridge.getState().then(st => { monitorState = st; renderMonitor(); }).catch(() => {});
+  monitorBridge.onState(st => { monitorState = st; const el = $('#tab-monitor'); if (el && !el.classList.contains('hidden')) renderMonitor(); });
+  monitorBridge.onEvent(ev => {
+    if (DATA) applyMonitorEvent(ev);
+    else {
+      const wait = setInterval(() => { if (DATA) { clearInterval(wait); applyMonitorEvent(ev); } }, 500);
+      setTimeout(() => clearInterval(wait), 30000);
+    }
+  });
+}
+
 
 // ---------- eventi generali ----------
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
