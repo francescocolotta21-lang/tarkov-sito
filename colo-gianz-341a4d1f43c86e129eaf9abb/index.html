@@ -163,8 +163,9 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   details.traderbox > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:14px; padding:12px 14px; background:linear-gradient(90deg,#242832,#1b1e24 58%,#14161a); }
   details.traderbox > summary::-webkit-details-marker { display:none; }
   details.traderbox > summary:hover { background:linear-gradient(90deg,#2b303c,#20242c 58%,#171a20); }
-  .traderportrait { width:58px; height:58px; flex:0 0 58px; display:grid; place-items:center; color:#e8c97a; font-size:22px; font-weight:800; letter-spacing:1px; background:radial-gradient(circle at 50% 28%,#4b5261 0,#252a34 42%,#101216 78%); border:2px solid #c8a24a; border-radius:6px; box-shadow:inset 0 0 0 3px #14161a, inset 0 -18px 24px rgba(0,0,0,.55); text-shadow:0 2px 3px #000; position:relative; }
-  .traderportrait::after { content:''; position:absolute; inset:5px; border:1px solid rgba(232,201,122,.35); pointer-events:none; }
+  .traderportrait { width:96px; height:60px; flex:0 0 96px; overflow:hidden; padding:0; display:grid; place-items:center; color:#e8c97a; font-size:22px; font-weight:800; letter-spacing:1px; background:radial-gradient(circle at 50% 28%,#4b5261 0,#252a34 42%,#101216 78%); border:2px solid #c8a24a; border-radius:6px; box-shadow:inset 0 0 0 3px #14161a, inset 0 -18px 24px rgba(0,0,0,.55); text-shadow:0 2px 3px #000; position:relative; }
+  .traderportrait::after { content:''; position:absolute; inset:5px; border:1px solid rgba(232,201,122,.35); pointer-events:none; z-index:1; }
+  .traderportrait img { width:100%; height:100%; display:block; object-fit:cover; }
   .traderhead { min-width:0; flex:1; }
   .tradername { color:#e8c97a; font-size:21px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; }
   .traderchev { color:#c8a24a; font-size:24px; transition:transform .15s ease; }
@@ -173,7 +174,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   .tradertools { display:flex; justify-content:flex-end; margin:8px 0 2px; }
   .neededphase { color:#e8c97a; margin:24px 0 6px; font-size:19px; }
   .needednote { color:#a9a698; margin:0 0 10px; line-height:1.45; }
-  @media (max-width:640px) { .grid { grid-template-columns:1fr; } .traderportrait { width:48px; height:48px; flex-basis:48px; font-size:18px; } .tradername { font-size:18px; } table { display:block; overflow-x:auto; } }
+  @media (max-width:640px) { .grid { grid-template-columns:1fr; } .traderportrait { width:72px; height:50px; flex-basis:72px; font-size:18px; } .tradername { font-size:18px; } table { display:block; overflow-x:auto; } }
   h3.loyalty { color:#e8c97a; font-size:15px; margin:14px 0 8px; }
   .badge.loyalty { border-color:#c8a24a; color:#e8c97a; font-weight:600; }
   .badge.muted { color:#8b887c; }
@@ -345,7 +346,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
 
 <footer>
   Dati di gioco e icone oggetti: <a href="https://tarkov.dev" target="_blank">tarkov.dev</a> (API pubblica, prezzi aggiornati circa ogni 5 minuti).
-  Dettagli e foto delle zone passo passo: pulsante «Wiki» su ogni quest, apre la pagina Wiki giusta fuori da qui; nessun testo o foto copiato. Punti quest sulla mappa dai dati tarkov.dev; i ritratti trader sono iniziali stilizzate nostre, non foto ufficiali copiate; loyalty e sblocchi calcolati dai requisiti dichiarati dalla fonte, quelli non dichiarati sono segnati «da verificare».
+  Dettagli e foto delle zone passo passo: pulsante «Wiki» su ogni quest, apre la pagina Wiki giusta fuori da qui; nessun testo o foto copiato. Punti quest sulla mappa dai dati tarkov.dev; le foto dei trader nelle tendine Quest sono quelle mandate da Francesco; loyalty e sblocchi calcolati dai requisiti dichiarati dalla fonte, quelli non dichiarati sono segnati «da verificare».
   Mappe interattive/2D/3D: <a href="https://tarkov.dev/maps" target="_blank">tarkov.dev</a>; artwork SVG di Shebuka e dei contributori
   <a href="https://github.com/the-hideout/tarkov-dev-svg-maps" target="_blank">tarkov-dev-svg-maps</a>, licenza CC BY-NC-SA 4.0, uso non commerciale e mai per cheat;
   crediti specifici 2D/3D indicati da tarkov.dev. Tracker manuale su finestra separata: nessuna lettura del gioco, nessun overlay, nessun cheat.
@@ -727,6 +728,21 @@ function renderQuest() {
     rank(a) - rank(b) || (taskLoyalty(a) ?? 1) - (taskLoyalty(b) ?? 1) ||
     a.minLevel - b.minLevel || a.name.localeCompare(b.name));
   const traderInitials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const TRADER_PHOTOS = {
+    'btr': ['traders/btr.jpg', '50% 45%'],
+    'jaeger': ['traders/jaeger.jpg', '58% 32%'],
+    'lightkeeper': ['traders/lightkeeper.jpg', '55% 0%'],
+    'mechanic': ['traders/mechanic.jpg', '52% 35%'],
+    'peacekeeper': ['traders/peacekeeper.jpg', '50% 30%'],
+    'prapor': ['traders/prapor.jpg', '72% 38%'],
+    'ragman': ['traders/ragman.jpg', '42% 38%'],
+    'ref': ['traders/ref.jpg', '72% 35%'],
+    'skier': ['traders/skier.jpg', '70% 38%'],
+    'therapist': ['traders/therapist.jpg', '45% 35%'],
+    'fence': ['traders/fence.jpg', '55% 40%'],
+    'btr driver': ['traders/btr.jpg', '50% 45%']
+  };
+  const traderPortraitHtml = name => { const ph = TRADER_PHOTOS[String(name || '').trim().toLowerCase()]; return ph ? `<span class="traderportrait" aria-hidden="true"><img src="${ph[0]}" alt="" loading="lazy" style="object-position:${ph[1]}"></span>` : `<span class="traderportrait" aria-hidden="true">${esc(traderInitials(name))}</span>`; };
   const forceOpen = !!(filters.q.trim() || filters.trader || filters.onlyAvailable || filters.kappa || filters.lightkeeper);
   if (openTraderBoxes === null) {
     openTraderBoxes = new Set();
@@ -739,7 +755,7 @@ function renderQuest() {
     const open = forceOpen || openTraderBoxes.has(key);
     return `<details class="traderbox" data-trader-box="${esc(key)}" ${open ? 'open' : ''}>
       <summary>
-        <span class="traderportrait" aria-hidden="true">${esc(traderInitials(portraitName || title))}</span>
+        ${traderPortraitHtml(portraitName || title)}
         <span class="traderhead"><span class="tradername">${esc(title)}</span>
         <span class="meta" style="display:block">${tasks.filter(isDone).length}/${tasks.length} completate · ${tasks.filter(isAvailable).length} sbloccate ora · tocca per ${open ? 'chiudere' : 'aprire'}</span></span>
         <span class="traderchev">›</span>
