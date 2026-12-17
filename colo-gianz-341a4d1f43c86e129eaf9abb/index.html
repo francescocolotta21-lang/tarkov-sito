@@ -158,6 +158,22 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   .update-badge::before { content:''; width:8px; height:8px; border-radius:50%; background:#7a2d12; animation:updatePulse 1.6s ease-in-out infinite; }
   .update-badge.hidden { display:none; }
   @keyframes updatePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+
+  details.traderbox { background:#171a20; border:1px solid #3a3f4a; border-left:4px solid #c8a24a; border-radius:10px; margin:0 0 14px; overflow:hidden; }
+  details.traderbox > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:14px; padding:12px 14px; background:linear-gradient(90deg,#242832,#1b1e24 58%,#14161a); }
+  details.traderbox > summary::-webkit-details-marker { display:none; }
+  details.traderbox > summary:hover { background:linear-gradient(90deg,#2b303c,#20242c 58%,#171a20); }
+  .traderportrait { width:58px; height:58px; flex:0 0 58px; display:grid; place-items:center; color:#e8c97a; font-size:22px; font-weight:800; letter-spacing:1px; background:radial-gradient(circle at 50% 28%,#4b5261 0,#252a34 42%,#101216 78%); border:2px solid #c8a24a; border-radius:6px; box-shadow:inset 0 0 0 3px #14161a, inset 0 -18px 24px rgba(0,0,0,.55); text-shadow:0 2px 3px #000; position:relative; }
+  .traderportrait::after { content:''; position:absolute; inset:5px; border:1px solid rgba(232,201,122,.35); pointer-events:none; }
+  .traderhead { min-width:0; flex:1; }
+  .tradername { color:#e8c97a; font-size:21px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; }
+  .traderchev { color:#c8a24a; font-size:24px; transition:transform .15s ease; }
+  details.traderbox[open] .traderchev { transform:rotate(90deg); }
+  .traderbody { padding:4px 14px 14px; }
+  .tradertools { display:flex; justify-content:flex-end; margin:8px 0 2px; }
+  .neededphase { color:#e8c97a; margin:24px 0 6px; font-size:19px; }
+  .needednote { color:#a9a698; margin:0 0 10px; line-height:1.45; }
+  @media (max-width:640px) { .grid { grid-template-columns:1fr; } .traderportrait { width:48px; height:48px; flex-basis:48px; font-size:18px; } .tradername { font-size:18px; } table { display:block; overflow-x:auto; } }
   h3.loyalty { color:#e8c97a; font-size:15px; margin:14px 0 8px; }
   .badge.loyalty { border-color:#c8a24a; color:#e8c97a; font-weight:600; }
   .badge.muted { color:#8b887c; }
@@ -329,7 +345,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
 
 <footer>
   Dati di gioco e icone oggetti: <a href="https://tarkov.dev" target="_blank">tarkov.dev</a> (API pubblica, prezzi aggiornati circa ogni 5 minuti).
-  Dettagli e foto zone passo passo: pulsante «Wiki» su ogni quest, apre la pagina Wiki giusta fuori da qui; nessun testo o foto copiato. Punti quest sulla mappa dai dati tarkov.dev; loyalty e sblocchi calcolati dai requisiti dichiarati dalla fonte, quelli non dichiarati sono segnati «da verificare».
+  Dettagli e foto delle zone passo passo: pulsante «Wiki» su ogni quest, apre la pagina Wiki giusta fuori da qui; nessun testo o foto copiato. Punti quest sulla mappa dai dati tarkov.dev; i ritratti trader sono iniziali stilizzate nostre, non foto ufficiali copiate; loyalty e sblocchi calcolati dai requisiti dichiarati dalla fonte, quelli non dichiarati sono segnati «da verificare».
   Mappe interattive/2D/3D: <a href="https://tarkov.dev/maps" target="_blank">tarkov.dev</a>; artwork SVG di Shebuka e dei contributori
   <a href="https://github.com/the-hideout/tarkov-dev-svg-maps" target="_blank">tarkov-dev-svg-maps</a>, licenza CC BY-NC-SA 4.0, uso non commerciale e mai per cheat;
   crediti specifici 2D/3D indicati da tarkov.dev. Tracker manuale su finestra separata: nessuna lettura del gioco, nessun overlay, nessun cheat.
@@ -566,6 +582,7 @@ let mapQuery = '';
 let onlyFavoriteMaps = false;
 let selectedMap = null; // {id, variant, key, label}
 let neededNextOnly = true;
+let openTraderBoxes = null; // null = prima apertura: apri il primo trader con quest sbloccate
 
 function renderAll() {
   if (!DATA) return;
@@ -709,12 +726,28 @@ function renderQuest() {
   const sortTasks = tasks => tasks.sort((a, b) =>
     rank(a) - rank(b) || (taskLoyalty(a) ?? 1) - (taskLoyalty(b) ?? 1) ||
     a.minLevel - b.minLevel || a.name.localeCompare(b.name));
-  const groupHtml = (title, tasks, showTrader, bulk) => {
+  const traderInitials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const forceOpen = !!(filters.q.trim() || filters.trader || filters.onlyAvailable || filters.kappa || filters.lightkeeper);
+  if (openTraderBoxes === null) {
+    openTraderBoxes = new Set();
+    const firstOpen = [...new Set(list.map(t => t.trader))]
+      .find(id => list.some(t => t.trader === id && isAvailable(t))) || (list[0] && list[0].trader);
+    if (firstOpen) openTraderBoxes.add('trader:' + firstOpen);
+  }
+  const groupHtml = (key, title, tasks, showTrader, bulk, portraitName) => {
     const visIds = tasks.filter(t => !isDone(t)).map(t => t.id).join(',');
-    return `<h2 class="trader">${esc(title)}
-      <span class="status">${tasks.filter(isDone).length}/${tasks.length} · ${tasks.filter(isAvailable).length} sbloccate</span>
-      ${bulk && visIds ? `<button class="small" data-bulk="${visIds}">Segna visibili come fatte</button>` : ''}</h2>` +
-      loyaltySubgroupsHtml(tasks, showTrader);
+    const open = forceOpen || openTraderBoxes.has(key);
+    return `<details class="traderbox" data-trader-box="${esc(key)}" ${open ? 'open' : ''}>
+      <summary>
+        <span class="traderportrait" aria-hidden="true">${esc(traderInitials(portraitName || title))}</span>
+        <span class="traderhead"><span class="tradername">${esc(title)}</span>
+        <span class="meta" style="display:block">${tasks.filter(isDone).length}/${tasks.length} completate · ${tasks.filter(isAvailable).length} sbloccate ora · tocca per ${open ? 'chiudere' : 'aprire'}</span></span>
+        <span class="traderchev">›</span>
+      </summary>
+      <div class="traderbody">
+      ${bulk && visIds ? `<div class="tradertools"><button class="small" data-bulk="${visIds}">Segna visibili come fatte</button></div>` : ''}
+      ${loyaltySubgroupsHtml(tasks, showTrader)}
+      </div></details>`;
   };
   const loyaltySubgroupsHtml = (tasks, showTrader) => {
     if (filters.group === 'trader')
@@ -731,16 +764,29 @@ function renderQuest() {
     }
     return out;
   };
+  html += `<div class="row" style="justify-content:flex-end;margin:0 0 12px">
+    <button class="small" id="btnOpenTraders">Apri tutto</button>
+    <button class="small" id="btnCloseTraders">Chiudi tutto</button></div>`;
   if (filters.group === 'loyalty') {
-    html += loyaltySubgroupsHtml(list, true);
+    const buckets = {};
+    for (const t of list) (buckets[taskLoyalty(t) ?? 'none'] ||= []).push(t);
+    for (const key of ['none', '2', '3', '4']) {
+      const bucket = buckets[key];
+      if (!bucket || !bucket.length) continue;
+      const title = key === 'none' ? 'Loyalty non dichiarata / LL1' : 'Loyalty ' + key;
+      // In questa vista la tendina e' per loyalty; le quest restano ordinate per trader/stato.
+      const savedGroup = filters.group; filters.group = 'trader';
+      html += groupHtml('loyalty:' + key, title, bucket, true, false, key === 'none' ? 'LL' : 'L' + key);
+      filters.group = savedGroup;
+    }
   } else {
     const byTrader = {};
     for (const t of list) (byTrader[t.trader] ||= []).push(t);
     for (const [traderId, tasks] of Object.entries(byTrader)
         .sort((a, b) => (DATA.traders[a[0]] || '').localeCompare(DATA.traders[b[0]] || '')))
-      html += groupHtml((DATA.traders[traderId] || traderId) +
+      html += groupHtml('trader:' + traderId, (DATA.traders[traderId] || traderId) +
         (((DATA.traderMaxLoyalty || {})[traderId] || 1) >= 2 ? ' · tua LL' + profileLoyalty(traderId) : ''),
-        tasks, false, true);
+        tasks, false, true, DATA.traders[traderId] || traderId);
   }
   el.innerHTML = html;
   const bind = (id, key, isCheck) => {
@@ -758,6 +804,16 @@ function renderQuest() {
     state.loyalty[sel.dataset.loyaltyTrader] = +sel.value;
     saveState(); noteNewlyUnlocked(before); renderAll();
   }));
+  el.querySelectorAll('[data-trader-box]').forEach(box => box.addEventListener('toggle', () => {
+    if (box.open) openTraderBoxes.add(box.dataset.traderBox); else openTraderBoxes.delete(box.dataset.traderBox);
+  }));
+  const openAllBtn = $('#btnOpenTraders'), closeAllBtn = $('#btnCloseTraders');
+  if (openAllBtn) openAllBtn.addEventListener('click', () => {
+    el.querySelectorAll('[data-trader-box]').forEach(box => { box.open = true; openTraderBoxes.add(box.dataset.traderBox); });
+  });
+  if (closeAllBtn) closeAllBtn.addEventListener('click', () => {
+    el.querySelectorAll('[data-trader-box]').forEach(box => { box.open = false; openTraderBoxes.delete(box.dataset.traderBox); });
+  });
   const clearBtn = $('#btnClearUnlocked');
   if (clearBtn) clearBtn.addEventListener('click', () => { lastUnlockedIds = []; renderQuest(); });
   el.querySelectorAll('[data-task]').forEach(cb => cb.addEventListener('change', () => {
@@ -836,49 +892,94 @@ function bindHaveButtons(el, after) {
 }
 
 // ---------- vista Oggetti da tenere ----------
+// Solo quest: gli oggetti hideout stanno nella scheda Hideout e qui non
+// vengono sommati. Ordine di progressione approssimato dai dati disponibili:
+// quest sbloccate prima, poi livello minimo dichiarato, loyalty, profondita'
+// dei prerequisiti e trader. Se il livello non e' dichiarato, si usa il
+// livello piu' alto tra i prerequisiti noti; resta una stima, non una certezza.
+function questDepth(task, byId, seen = new Set()) {
+  if (!task || seen.has(task.id)) return 0;
+  seen.add(task.id);
+  const reqs = (task.reqs || []).map(id => byId[id]).filter(Boolean);
+  return reqs.length ? 1 + Math.max(...reqs.map(r => questDepth(r, byId, new Set(seen)))) : 0;
+}
+function questProgress(task, byId, seen = new Set()) {
+  if (!task || seen.has(task.id)) return { level: 0, depth: 0 };
+  seen.add(task.id);
+  let level = task.minLevel || 0, depth = 0;
+  for (const req of (task.reqs || []).map(id => byId[id]).filter(Boolean)) {
+    const p = questProgress(req, byId, new Set(seen));
+    level = Math.max(level, p.level);
+    depth = Math.max(depth, p.depth + 1);
+  }
+  return { level, depth };
+}
+const TRADER_PROGRESS_ORDER = ['Prapor', 'Therapist', 'Skier', 'Peacekeeper', 'Mechanic', 'Ragman', 'Jaeger', 'Fence', 'Ref', 'Lightkeeper', 'BTR Driver'];
 function neededItems() {
-  const agg = {}; // key itemId|fir -> {item, fir, total, sources:Set}
-  const add = (itemId, count, fir, source) => {
+  const byId = taskById();
+  const agg = {}; // key itemId|fir -> riga aggregata, con prima quest utile
+  const add = (itemId, count, fir, task) => {
     if (!itemId || count <= 0) return;
     const key = itemId + '|' + (fir ? 'fir' : 'any');
-    if (!agg[key]) agg[key] = { key, item: itemId, fir, total: 0, sources: new Set() };
-    agg[key].total += count; agg[key].sources.add(source);
+    const progress = questProgress(task, byId);
+    const available = isAvailable(task);
+    const phase = available ? 0 : (progress.level && progress.level <= state.level + 10 ? 1 : 2);
+    const traderName = DATA.traders[task.trader] || '';
+    const traderRank = TRADER_PROGRESS_ORDER.indexOf(traderName);
+    const score = [phase, progress.level || 99, taskLoyalty(task) ?? 1, progress.depth,
+      traderRank < 0 ? 99 : traderRank, task.name];
+    if (!agg[key]) agg[key] = { key, item: itemId, fir, total: 0, sources: [], score, phase };
+    const row = agg[key];
+    row.total += count;
+    row.sources.push({ task: task.name, trader: traderName, level: progress.level, loyalty: taskLoyalty(task), available, score });
+    if (JSON.stringify(score) < JSON.stringify(row.score)) { row.score = score; row.phase = phase; }
   };
   for (const t of DATA.tasks) {
-    if (isDone(t) || !isAvailable(t)) continue;
+    if (isDone(t)) continue;
     for (const o of t.objectives) {
       if (!['giveItem', 'findItem'].includes(o.type)) continue;
       if (o.items.length !== 1) continue; // alternative: non sommate, vedi nota in pagina
-      add(o.items[0], objTarget(o) - Math.min(objCount(o), objTarget(o)), o.foundInRaid, t.name);
+      add(o.items[0], objTarget(o) - Math.min(objCount(o), objTarget(o)), o.foundInRaid, t);
     }
   }
-  for (const s of DATA.hideout) {
-    const built = state.hideoutLevels[s.id] || 0;
-    for (const l of s.levels) {
-      if (l.level <= built) continue;
-      if (neededNextOnly && l.level !== built + 1) continue;
-      for (const r of l.items) add(r.item, r.count, r.foundInRaid, s.name + ' ' + l.level);
+  const cmpScore = (a, b) => {
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] < b[i]) return -1;
+      if (a[i] > b[i]) return 1;
     }
-  }
+    return 0;
+  };
+  for (const row of Object.values(agg)) row.sources.sort((a, b) => cmpScore(a.score, b.score));
   return Object.values(agg).sort((a, b) => {
     const ma = a.total - (state.neededHave[a.key] || 0), mb = b.total - (state.neededHave[b.key] || 0);
-    return (mb > 0) - (ma > 0) || ma - mb;
+    return cmpScore(a.score, b.score) || (mb > 0) - (ma > 0) ||
+      ((DATA.items[a.item] || {}).name || '').localeCompare((DATA.items[b.item] || {}).name || '');
   });
 }
 function renderNeeded() {
   const el = $('#tab-needed');
   const rows = neededItems();
   let html = `<div class="filters">
-    <label><input type="checkbox" id="nNext" ${neededNextOnly ? 'checked' : ''}> Hideout: solo prossimo livello</label>
-    <span class="status">Somma da quest sbloccate (requisiti noti) non completate + hideout. Oggetti con alternative (uno qualsiasi di una lista) non sono sommati.</span>
+    <span class="status">Solo oggetti per quest non completate, in ordine di progressione. Gli oggetti hideout non sono qui: li trovi nella scheda Hideout. Oggetti con alternative (uno qualsiasi di una lista) non sono sommati.</span>
   </div>`;
-  if (!rows.length) html += '<p class="status">Niente da tenere per ora: segna livello e quest, oppure costruisci hideout.</p>';
-  else {
-    html += '<table><tr><th></th><th>Oggetto</th><th>Servono</th><th>Hai</th><th>Mancano</th><th>Prezzo flea</th><th>Per</th></tr>';
-    for (const r of rows) {
+  if (!rows.length) html += '<p class="status">Niente da tenere per le quest rimaste.</p>';
+  const phases = [
+    [0, 'Da tenere ora', 'Servono per quest già sbloccate con i requisiti noti.'],
+    [1, 'Prossime quest', 'Quest vicine per livello dichiarato o prerequisiti: tienili se li trovi.'],
+    [2, 'Più avanti', 'Quest lontane o con livello non dichiarato: ordine stimato da loyalty e prerequisiti.']
+  ];
+  for (const [phase, title, note] of phases) {
+    const part = rows.filter(r => r.phase === phase);
+    if (!part.length) continue;
+    html += `<h2 class="neededphase">${title} <span class="status">${part.length} oggetti</span></h2>
+      <p class="needednote">${note}</p>
+      <table><tr><th></th><th>Oggetto</th><th>Servono</th><th>Hai</th><th>Mancano</th><th>Prezzo flea</th><th>Prima quest / per</th></tr>`;
+    for (const r of part) {
       const it = DATA.items[r.item];
       const have = state.neededHave[r.key] || 0;
       const missing = Math.max(0, r.total - have);
+      const sources = r.sources.slice(0, 4).map(src =>
+        `${esc(src.trader)} · ${esc(src.task)}${src.level ? ' · liv. ' + src.level + '+' : ''}${src.loyalty ? ' · LL' + src.loyalty : ''}`).join('<br>');
       html += `<tr>
         <td>${it && it.icon ? `<img src="${esc(it.icon)}" alt="">` : ''}</td>
         <td><span class="big">${esc(it ? it.name : r.item)}</span>${r.fir ? '<span class="badge fir">FIR</span>' : ''}
@@ -887,17 +988,14 @@ function renderNeeded() {
         <td><span class="count"><button class="small" data-have="${r.key}" data-delta="-1">−</button><b>${have}</b><button class="small" data-have="${r.key}" data-delta="1">+</button></span></td>
         <td class="big">${missing}</td>
         <td>${it ? fmt(it.avg) : '—'}</td>
-        <td class="src">${[...r.sources].slice(0, 4).map(esc).join('<br>')}${r.sources.size > 4 ? '<br>…' : ''}</td>
+        <td class="src">${sources}${r.sources.length > 4 ? '<br>…' : ''}</td>
       </tr>`;
     }
     html += '</table>';
   }
   el.innerHTML = html;
-  const n = $('#nNext');
-  if (n) n.addEventListener('change', () => { neededNextOnly = n.checked; renderNeeded(); });
   bindHaveButtons(el, () => { renderNeeded(); renderHideout(); });
 }
-
 
 // ---------- vista Mappe ----------
 // Viewer NATIVO nell'app: la pagina tarkov.dev/map/... è dietro Cloudflare
