@@ -100,6 +100,27 @@
   details.loyaltybox summary { cursor:pointer; color:#e8c97a; font-weight:600; }
   .loyaltygrid { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
   .err { color:#f0b4b4; }
+  nav { flex-wrap:wrap; }
+  .tl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; margin-bottom:14px; }
+  .tl-card { background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:12px 14px; }
+  .tl-card.target { border-color:#c8a24a; box-shadow:0 0 0 1px #c8a24a; }
+  .tl-card.closed { opacity:.55; }
+  .tl-alert { border-radius:10px; padding:12px 14px; margin-bottom:12px; line-height:1.5; border:1px solid; }
+  .tl-alert.red { background:#2a1717; border-color:#a34a4a; }
+  .tl-alert.yellow { background:#29220f; border-color:#b5893b; }
+  .tl-alert.green { background:#17251a; border-color:#5b7a4a; }
+  .tl-step { display:flex; gap:10px; align-items:flex-start; background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:11px 13px; margin-bottom:8px; }
+  .tl-step.done { opacity:.55; }
+  .tl-step.next { border-color:#c8a24a; }
+  .tl-step input[type=checkbox] { width:19px; height:19px; margin-top:2px; accent-color:#c8a24a; cursor:pointer; flex:none; }
+  .tl-choice { display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; }
+  .tl-choice button.selected { background:#c8a24a; color:#14161a; border-color:#c8a24a; font-weight:700; }
+  .tl-choice button.danger-opt { border-color:#8a3b3b; }
+  .tl-chip { display:inline-block; border:1px solid #5b7a4a; color:#b5d69a; border-radius:20px; padding:2px 10px; margin:2px 4px 2px 0; font-size:13px; }
+  .tl-chip.closed { border-color:#8a3b3b; color:#f0b4b4; text-decoration:line-through; }
+  .tl-chip.risk { border-color:#b5893b; color:#e8c97a; }
+  .tl-count { display:inline-flex; align-items:center; gap:7px; margin:4px 14px 4px 0; }
+  .tl-count button { padding:2px 10px; }
   .ok { color:#b5d69a; }
 </style>
 </head>
@@ -120,6 +141,7 @@
     <button data-tab="needed">Oggetti da tenere</button>
     <button data-tab="prices">Prezzi flea</button>
     <button data-tab="maps">Mappe</button>
+    <button data-tab="trackline">Trackline ending</button>
   </nav>
 </header>
 <main>
@@ -134,6 +156,7 @@
   <section id="tab-needed" class="hidden"></section>
   <section id="tab-prices" class="hidden"></section>
   <section id="tab-maps" class="hidden"></section>
+  <section id="tab-trackline" class="hidden"></section>
 </main>
 
 <footer>
@@ -142,6 +165,13 @@
   Mappe interattive/2D/3D: <a href="https://tarkov.dev/maps" target="_blank">tarkov.dev</a>; artwork SVG di Shebuka e dei contributori
   <a href="https://github.com/the-hideout/tarkov-dev-svg-maps" target="_blank">tarkov-dev-svg-maps</a>, licenza CC BY-NC-SA 4.0, uso non commerciale e mai per cheat;
   crediti specifici 2D/3D indicati da tarkov.dev. Tracker manuale su finestra separata: nessuna lettura del gioco, nessun overlay, nessun cheat.
+  Trackline ending: dataset curato il 17 dicembre 2026 da sintesi originale di fonti community
+  (<a href="https://escapefromtarkov.fandom.com/wiki/Endings" target="_blank" rel="noopener">wiki Endings</a>,
+  <a href="https://escapefromtarkov.fandom.com/wiki/Story_chapters" target="_blank" rel="noopener">Story chapters</a>,
+  <a href="https://escapefromtarkov.fandom.com/wiki/The_Ticket" target="_blank" rel="noopener">The Ticket</a>,
+  <a href="https://tarkov.help/en/quest/the-ticket" target="_blank" rel="noopener">tarkov.help</a>,
+  <a href="https://questberry.app/guides/escape-from-tarkov/story-chapters/" target="_blank" rel="noopener">Questberry</a>):
+  tarkov.dev non espone capitoli/scelte, i requisiti possono cambiare a ogni patch e i dati contestati sono marcati «da verificare». Nessun testo di guide copiato.
   Progresso salvato solo in questo browser, separato per profilo (Colo/Gianz): se cambi browser o cancelli i dati del sito, il progresso si perde.
 </footer>
 <script>
@@ -309,8 +339,17 @@ const fmt = n => (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString(
 const PROFILES = ['colo', 'gianz'];
 let profile = localStorage.getItem('tarkov-profile');
 if (!PROFILES.includes(profile)) profile = 'colo';
-function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [] }; }
-function normalizeState() { if (!Array.isArray(state.favoriteMaps)) state.favoriteMaps = []; if (!state.loyalty || typeof state.loyalty !== 'object') state.loyalty = {}; }
+function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [], trackline: freshTrackline() }; }
+function freshTrackline() { return { target: 'open', mode: 'pvp', spoiler: 0, done: {}, choices: {}, evidenceMajor: 0, evidenceMinor: 0, survivorDeadline: 0 }; }
+function normalizeState() {
+  if (!Array.isArray(state.favoriteMaps)) state.favoriteMaps = [];
+  if (!state.loyalty || typeof state.loyalty !== 'object') state.loyalty = {};
+  if (!state.trackline || typeof state.trackline !== 'object') state.trackline = freshTrackline();
+  const tl = state.trackline, d = freshTrackline();
+  for (const k of Object.keys(d)) if (tl[k] == null) tl[k] = d[k];
+  if (!tl.done || typeof tl.done !== 'object') tl.done = {};
+  if (!tl.choices || typeof tl.choices !== 'object') tl.choices = {};
+}
 function loadState() {
   try { return JSON.parse(localStorage.getItem('tarkov-progress-' + profile) || 'null') || freshState(); }
   catch { return freshState(); }
@@ -496,7 +535,7 @@ function renderAll() {
   if (!DATA) return;
   $('#level').value = state.level;
   $('#setupBanner').classList.toggle('hidden', !!state.setupDone);
-  for (const render of [renderQuest, renderHideout, renderNeeded, renderPrices, renderMaps]) {
+  for (const render of [renderQuest, renderHideout, renderNeeded, renderPrices, renderMaps, renderTrackline]) {
     try { render(); } catch (e) { console.error(e); }
   }
 }
@@ -921,9 +960,10 @@ function questPointsOnMap(t, mapId) {
 }
 function switchTab(tab) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x.dataset.tab === tab));
-  for (const name of ['quest', 'hideout', 'needed', 'prices', 'maps'])
+  for (const name of ['quest', 'hideout', 'needed', 'prices', 'maps', 'trackline'])
     $('#tab-' + name).classList.toggle('hidden', name !== tab);
   if (tab === 'maps') { try { renderMaps(); } catch (e) { console.error(e); } }
+  if (tab === 'trackline') { try { renderTrackline(); } catch (e) { console.error(e); } }
 }
 function openMap(mapId, variant, questId) {
   const detail = mapDetailList().find(m => m.id === mapId);
@@ -1159,6 +1199,252 @@ function renderMaps() {
   }));
   initMapViewer();
 }
+
+// ---------- vista Trackline ending ----------
+// Dataset curato il 2026-12-17, sintesi originale dalla ricerca ending:
+// tarkov.dev non espone capitoli/scelte/ending, quindi tappe aggregate
+// (non i ~185 micro-step delle guide) e dati contestati marcati tali.
+const TL_ENDINGS = [
+  { id:'savior', name:'Savior', ally:'Kerman', idea:'Esponi TerraGroup con le prove', cash:{pvp:'200.000 $',pve:'40.000 $',seasonal:'da verificare'},
+    cost:'40 Bitcoin, Fence 4.0, BTR Driver 0.4, Intel Center 3, Solar Power, 8/9 prove maggiori' },
+  { id:'debtor', name:'Debtor', ally:'Lightkeeper', idea:'Ti fermi a metà indagine e paghi il debito', cash:{pvp:'120.000 €',pve:'30.000 €',seasonal:'da verificare'},
+    cost:'2 prove maggiori, poi 30 PMC su Woods, 100 dogtag PMC, 6 amuleti marked room' },
+  { id:'survivor', name:'Survivor', ally:'Prapor', idea:'Rifiuti Kerman e compri l’uscita', cash:{pvp:'nessuna cash',pve:'nessuna cash',seasonal:'da verificare'},
+    cost:'300M ₽ con valigetta data a Prapor, oppure 500M ₽ + task entro 72h se la tieni' },
+  { id:'fallen', name:'Fallen', ally:'Prapor via Kerman', idea:'Accetti Kerman ma rifiuti le prove', cash:{pvp:'10M ₽',pve:'3M ₽',seasonal:'da verificare'},
+    cost:'Cargo da Reserve, 1.000.000 $, Solar Power (consegne extra se hai tenuto la valigetta)' }
+];
+const TL_CHOICES = [
+  { id:'case', title:'Valigetta corazzata (Falling Skies)', when:'Scelta preparatoria: non chiude nessun ending, cambia costi e passaggi.',
+    options:[
+      { v:'prapor', label:'Darla a Prapor', effect:'Survivor costa 300M ₽, ma dovrai recuperarla via Lightkeeper (3 Blue Folders, flare giallo, 15 kill in un raid Interchange).' },
+      { v:'keep', label:'Tenerla', effect:'Salti il recupero Lightkeeper, ma Survivor costa 500M ₽ + task 72h e Fallen aggiunge consegne pesanti.' } ] },
+  { id:'fragment', title:'Frammento Item #1156 (Blue Fire)', when:'Dato contestato: le fonti non concordano sull’effetto sulla prova maggiore.',
+    options:[
+      { v:'keep', label:'Tenerlo (scelta sicura)', effect:'Nessun rischio per Savior, rinunci alla vendita.' },
+      { v:'sell', label:'Venderlo a Mechanic (1,5M ₽)', effect:'⚠ Da verificare: una fonte dice che Savior diventa impossibile, la maggioranza dice di no. Per Savior tienilo.', danger:true } ] },
+  { id:'kerman', title:'Offerta di Kerman (The Ticket)', when:'Primo bivio irreversibile, dopo aver aperto la valigetta.',
+    options:[
+      { v:'accept', label:'Accettare Kerman', effect:'Chiude Survivor. Restano aperti Savior, Debtor e Fallen.', danger:true },
+      { v:'refuse', label:'Rifiutare Kerman', effect:'⛔ Chiude Savior, Debtor e Fallen: resta solo Survivor.', danger:true } ] },
+  { id:'evidence', title:'Cercare le prove su TerraGroup', when:'Secondo bivio irreversibile, dopo aver accettato Kerman.',
+    options:[
+      { v:'accept', label:'Accettare le prove', effect:'Chiude Fallen. Restano Savior e Debtor.', danger:true },
+      { v:'refuse', label:'Rifiutare le prove', effect:'⛔ Chiude Savior e Debtor: resta solo Fallen.', danger:true } ] },
+  { id:'continue', title:'Dopo 2 prove maggiori', when:'Terzo bivio: il dialogo di conferma è il punto di non ritorno. Non fermarti tra 3 e 7 prove: non è una rotta.',
+    options:[
+      { v:'stop', label:'Fermarmi a 2 prove', effect:'⛔ Chiude Savior: vai Debtor.', danger:true },
+      { v:'continue', label:'Continuare fino a 8/9 prove', effect:'⛔ Chiude Debtor: vai Savior.', danger:true } ] },
+  { id:'btr', title:'Trappola trader: BTR Driver contro Skier', when:'Fuori dalla storyline e senza avviso in gioco: è la trappola chiave per Savior.',
+    options:[
+      { v:'price', label:'The Price of Independence (BTR Driver)', effect:'Strada giusta per Savior: sblocca la reputazione BTR 0.4 richiesta.' },
+      { v:'skier', label:'Choose Your Friends Wisely (Skier)', effect:'⛔ Questa scelta chiude Savior: senza BTR 0.4 non puoi completarlo. Alternativa: The Price of Independence.', danger:true } ] }
+];
+// endings: 'common' = tronco, 'parallel' = capitoli prove, oppure lista ending
+const TL_STEPS = [
+  { id:'tour', phase:'Tronco comune', endings:'common', title:'Capitolo Tour', detail:'Sblocca trader e mappe in sequenza, da Therapist/Streets fino a Lighthouse e The Lab.' },
+  { id:'falling', phase:'Tronco comune', endings:'common', title:'Capitolo Falling Skies', detail:'Aereo caduto su Woods e valigetta corazzata. Gate noto: Prapor loyalty 2.' },
+  { id:'case-decision', phase:'Tronco comune', endings:'common', title:'Decidi la valigetta (vedi scelte sotto)', detail:'Darla a Prapor o tenerla non chiude ending: cambia costi Survivor/Fallen e il recupero via Lightkeeper.' },
+  { id:'intel1', phase:'Tronco comune', endings:'common', title:'Intel Center 1 in hideout', detail:'Serve per iniziare The Ticket e contattare Kerman dal laptop.' },
+  { id:'ticket-contacts', phase:'Tronco comune', endings:'common', title:'The Ticket: contatti Kerman e Prapor', detail:'Se hai dato la valigetta a Prapor, recuperala via Lightkeeper prima di proseguire.' },
+  { id:'mechanic-jammer', phase:'Tronco comune', endings:'common', title:'Mechanic loyalty 2 e jammer in The Lab', detail:'Passaggi per aprire la valigetta; craft Workbench lungo, tieni l’hideout alimentato.' },
+  { id:'open-case', phase:'Tronco comune', endings:'common', title:'Apri la valigetta e leggi il manuale RFID', detail:'Da qui arriva il bivio Kerman: prima di rispondere guarda gli avvisi sotto.' },
+  { id:'ch-accidental', phase:'Capitoli paralleli (prove)', endings:'parallel', title:'Accidental Witness', detail:'Si attiva in mondo (Customs, dorms). Produce prove per Savior/Debtor.' },
+  { id:'ch-batya', phase:'Capitoli paralleli (prove)', endings:'parallel', title:'Batya', detail:'Skill check noti: LMG 5, Assault Rifles 10, Stress Resistance 10, Strength 15.' },
+  { id:'ch-bluefire', phase:'Capitoli paralleli (prove)', endings:'parallel', title:'Blue Fire', detail:'Attenzione al frammento Item #1156: per Savior la scelta sicura è tenerlo (effetto vendita da verificare).' },
+  { id:'ch-unheard', phase:'Capitoli paralleli (prove)', endings:'parallel', title:'The Unheard', detail:'Capitolo parallelo: raccogli le prove prima della conferma finale.' },
+  { id:'ch-already', phase:'Capitoli paralleli (prove)', endings:'parallel', title:'They Are Already Here', detail:'L’ordine degli step conta per la prova ARRS; se la perdi potrebbe esserci una seconda possibilità in The Ticket (probabile, da verificare).' },
+  { id:'ch-labyrinth', phase:'Capitoli paralleli (prove)', endings:'parallel', title:'The Labyrinth', detail:'Transit nel resort di Shoreline. Capitolo parallelo per le prove.' },
+  { id:'ch-boreas', phase:'Capitoli paralleli (prove)', endings:'parallel', title:'Boreas', detail:'Capitolo post-lancio (Icebreaker): poster Paradigm Shipping o segnale Intel Center 3.' },
+  { id:'accept-kerman', phase:'Ramo Kerman', endings:['savior','debtor','fallen'], title:'Accetta l’offerta di Kerman', detail:'Chiude Survivor. Segna la scelta qui sotto solo quando l’hai fatta in gioco.' },
+  { id:'kerman-prep', phase:'Ramo prove', endings:['savior','debtor'], title:'Preparazione Kerman', detail:'Master pass Labs (keycard Black, almeno 2 usi), obiettivo scriptato che fallisce in Lab, 40 Bitcoin a Mechanic per Elektronik, device a Streets, craft keycard attivata, primo swipe respinto al Terminal.' },
+  { id:'accept-evidence', phase:'Ramo prove', endings:['savior','debtor'], title:'Accetta di cercare le prove', detail:'Chiude Fallen. Da qui decidi solo se fermarti a 2 prove (Debtor) o continuare (Savior).' },
+  { id:'savior-evidence', phase:'Savior', endings:['savior'], title:'Consegna 8 prove maggiori su 9 (Intel Center 3)', detail:'Dai capitoli paralleli più eventuale transcript opzionale a Streets. Le 36 prove minori sono opzionali: se le vuoi consegnare, fallo prima della conferma.' },
+  { id:'savior-confirm', phase:'Savior', endings:['savior'], title:'Conferma finale prove', detail:'Punto di non ritorno: dopo la conferma non consegni più prove minori. Ricevi il container Alpha-1 via mail.' },
+  { id:'savior-fence', phase:'Savior', endings:['savior'], title:'Fence 4.0 mantenuta ed estrazioni co-op', detail:'Woods/Reserve co-op; in PvE sostituite da kill PMC senza uccidere Scav (probabile, da verificare). Perdere Fence 4.0 durante l’incarico chiude Savior.' },
+  { id:'savior-btr', phase:'Savior', endings:['savior'], title:'BTR Driver 0.4 via The Price of Independence', detail:'⛔ Non completare Choose Your Friends Wisely di Skier: chiude Savior senza avviso in gioco.' },
+  { id:'savior-final', phase:'Savior', endings:['savior'], title:'Solar Power, keycard con hash Kerman, Terminal di notte', detail:'Porta Alpha-1 in quest inventory. Finestra Terminal nota: notte 21:00–06:00 da Shoreline.' },
+  { id:'debtor-evidence', phase:'Debtor', endings:['debtor'], title:'Consegna esattamente 2 prove maggiori, poi rifiuta di continuare', detail:'Non consegnarne 3–7 e fermarti: non è una rotta valida.' },
+  { id:'debtor-ask', phase:'Debtor', endings:['debtor'], title:'Chiedi ai trader, Lightkeeper per ultimo', detail:'Attenzione a non perdere l’accesso a Lightkeeper (Zryachiy, seguaci, PMC acquainted col trasmettitore).' },
+  { id:'debtor-docs', phase:'Debtor', endings:['debtor'], title:'5 documenti topografici su military flash drive', detail:'Lighthouse, Woods, Customs, Ground Zero, Factory.' },
+  { id:'debtor-grind', phase:'Debtor', endings:['debtor'], title:'30 PMC su Woods e 100 dogtag PMC', detail:'Accumula dogtag presto: è il grind lungo di questa rotta.' },
+  { id:'debtor-amulets', phase:'Debtor', endings:['debtor'], title:'6 amuleti marked room depositati a Lighthouse', detail:'Customs 1, Streets 2, Reserve 3. Occhio ai cooldown delle marked room.' },
+  { id:'debtor-final', phase:'Debtor', endings:['debtor'], title:'Keycard senza nome e Terminal', detail:'Nessun pagamento a Prapor in questa rotta.' },
+  { id:'survivor-refuse', phase:'Survivor', endings:['survivor'], title:'Rifiuta Kerman e swipe respinto al Terminal', detail:'Chiude Savior, Debtor e Fallen: resta solo Survivor.' },
+  { id:'survivor-pay', phase:'Survivor', endings:['survivor'], title:'Paga Prapor: 300M ₽ o 500M ₽', detail:'300M ₽ se avevi dato la valigetta (dopo recupero Lightkeeper); 500M ₽ se l’hai tenuta, con task entro 72 ore.' },
+  { id:'survivor-72h', phase:'Survivor', endings:['survivor'], title:'Solo valigetta tenuta: task entro 72 ore', detail:'4 folder TerraGroup in Lab su SSD, 50 kill a Streets, 4 PMC in un raid. Se il timer scade, per continuare serve consegnare un Kappa. Usa il timer qui sotto.' },
+  { id:'survivor-final', phase:'Survivor', endings:['survivor'], title:'Lettera di Prapor e Terminal', detail:'Retry Terminal con lettera riacquistabile circa 5M ₽ (probabile, da verificare). EXP ending contestata: 192k/200k secondo le fonti.' },
+  { id:'fallen-refuse', phase:'Fallen', endings:['fallen'], title:'Accetta Kerman, rifiuta le prove', detail:'Chiude Savior e Debtor: resta solo Fallen.' },
+  { id:'fallen-deliveries', phase:'Fallen', endings:['fallen'], title:'Solo valigetta tenuta: consegne pesanti', detail:'50 oggetti militari/elettronica avanzata, container Theta/Epsilon/Kappa e 40 repair kit pieni. Se l’avevi data a Prapor salti questo blocco.' },
+  { id:'fallen-cargo', phase:'Fallen', endings:['fallen'], title:'Case with dangerous cargo su Reserve', detail:'Chiave RB-PKPTS. Poi consegna a Prapor.' },
+  { id:'fallen-final', phase:'Fallen', endings:['fallen'], title:'1.000.000 $, attesa, hash Prapor, Solar Power, Terminal', detail:'Craft keycard con hash e raid finale al Terminal.' }
+];
+const TL_ITEMS = {
+  common: [ ['3 Blue Folders + flare giallo','Solo se hai dato la valigetta a Prapor: recupero via Lightkeeper'], ['Keycard Black Labs (almeno 2 usi)','Preparazione Kerman / Lab'] ],
+  savior: [ ['40 Bitcoin','Elektronik da Mechanic'], ['Prove maggiori 8/9','Dai capitoli paralleli'], ['Container Alpha-1','Arriva via mail dopo la conferma'], ['Solar Power 1 + Intel Center 3','Hideout'], ['Fence 4.0 e BTR Driver 0.4','Reputazioni da mantenere'] ],
+  debtor: [ ['100 dogtag PMC','Accumulale presto'], ['6 amuleti marked room','Customs 1, Streets 2, Reserve 3'], ['Military flash drive / documenti','5 documenti topografici'] ],
+  survivor: [ ['300M ₽ oppure 500M ₽','Secondo la scelta valigetta'], ['SSD e folder TerraGroup','Solo rotta 500M ₽ con timer 72h'] ],
+  fallen: [ ['1.000.000 $','Pagamento finale'], ['Chiave RB-PKPTS','Cargo su Reserve'], ['Solar Power 1','Hideout'], ['Container + 40 repair kit pieni','Solo se hai tenuto la valigetta'] ]
+};
+function tlState() { normalizeState(); return state.trackline; }
+function tlQuestDoneByName(normalized) {
+  if (!DATA) return false;
+  const t = DATA.tasks.find(x => x.normalized === normalized);
+  return !!(t && state.doneTasks[t.id]);
+}
+function tlEffectiveChoices() {
+  const c = Object.assign({}, tlState().choices);
+  // La trappola si legge anche dalla scheda Quest: se hai spuntato la quest
+  // Skier, Savior è chiuso anche se qui non hai segnato la scelta.
+  if (tlQuestDoneByName('choose-your-friends-wisely')) c.btr = 'skier';
+  else if (!c.btr && tlQuestDoneByName('the-price-of-independence')) c.btr = 'price';
+  return c;
+}
+function tlReachable() {
+  const c = tlEffectiveChoices();
+  let open = TL_ENDINGS.map(e => e.id);
+  const close = ids => { open = open.filter(id => !ids.includes(id)); };
+  if (c.kerman === 'refuse') close(['savior','debtor','fallen']);
+  if (c.kerman === 'accept') close(['survivor']);
+  if (c.evidence === 'refuse') close(['savior','debtor']);
+  if (c.evidence === 'accept') close(['fallen']);
+  if (c.continue === 'stop') close(['savior']);
+  if (c.continue === 'continue') close(['debtor']);
+  if (c.btr === 'skier') close(['savior']);
+  return open;
+}
+function tlFilteredSteps() {
+  const tl = tlState();
+  return TL_STEPS.filter(st => {
+    if (st.endings === 'common') return true;
+    if (st.endings === 'parallel') return tl.target === 'open' || tl.target === 'savior' || tl.target === 'debtor';
+    if (tl.target === 'open') return false;
+    return st.endings.includes(tl.target);
+  });
+}
+function tlFmtLeft(ms) {
+  if (ms <= 0) return 'scaduto';
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000);
+  return h + 'h ' + String(m).padStart(2,'0') + 'm rimanenti';
+}
+function renderTrackline() {
+  const el = $('#tab-trackline'); if (!el) return;
+  const tl = tlState(), c = tlEffectiveChoices(), reachable = tlReachable();
+  const target = TL_ENDINGS.find(e => e.id === tl.target);
+  const steps = tlFilteredSteps();
+  const doneCount = steps.filter(st => tl.done[st.id]).length;
+  const next = steps.find(st => !tl.done[st.id]);
+  const profileName = profile === 'colo' ? 'Colo' : 'Gianz';
+  let html = `<div class="filters">
+    <span class="big">Trackline ending · ${profileName}</span>
+    <label>Ending target <select id="tlTarget">
+      <option value="open" ${tl.target==='open'?'selected':''}>Tieni tutto aperto</option>
+      ${TL_ENDINGS.map(e => `<option value="${e.id}" ${tl.target===e.id?'selected':''}>${e.name}</option>`).join('')}
+    </select></label>
+    <label>Modalità <select id="tlMode">
+      ${[['pvp','PvP'],['pve','PvE'],['seasonal','Seasonal']].map(([v,l]) => `<option value="${v}" ${tl.mode===v?'selected':''}>${l}</option>`).join('')}
+    </select></label>
+    <label>Spoiler <select id="tlSpoiler">
+      ${[[0,'Solo meccaniche'],[1,'Nomi e dettagli'],[2,'Dettagli completi']].map(([v,l]) => `<option value="${v}" ${+tl.spoiler===v?'selected':''}>${l}</option>`).join('')}
+    </select></label>
+    <span class="status">Dataset curato 17/12/2026, tappe aggregate. Kappa/Collector non serve per gli ending (solo penitenza Survivor o opzione container Fallen).</span>
+  </div>`;
+  if (target && !reachable.includes(target.id))
+    html += `<div class="tl-alert red">⛔ <b>Attenzione:</b> con le scelte segnate, l’ending target <b>${target.name}</b> risulta chiuso.
+      Ending ancora raggiungibili: <b>${reachable.map(id => TL_ENDINGS.find(e=>e.id===id).name).join(', ') || 'nessuno con queste scelte'}</b>.
+      Se una scelta è segnata per errore, toglila qui sotto; se l’hai fatta davvero in gioco, cambia target.</div>`;
+  if (c.btr === 'skier' && (tl.target === 'savior' || tl.target === 'open'))
+    html += `<div class="tl-alert red">⛔ <b>Trappola Skier:</b> Choose Your Friends Wisely risulta completata${tlQuestDoneByName('choose-your-friends-wisely') ? ' (letta dalla scheda Quest)' : ''}:
+      questa scelta chiude <b>Savior</b> perché manca BTR Driver 0.4. Alternativa per Savior: The Price of Independence.</div>`;
+  else if (!c.btr && (tl.target === 'savior' || tl.target === 'open'))
+    html += `<div class="tl-alert yellow">⚠ <b>Avviso preventivo Savior:</b> non completare <b>Choose Your Friends Wisely</b> di Skier.
+      Chiude Savior senza avviso in gioco. Fai invece <b>The Price of Independence</b> del BTR Driver.</div>`;
+  if (c.fragment === 'sell')
+    html += `<div class="tl-alert yellow">⚠ Frammento Item #1156 venduto: effetto su Savior <b>da verificare</b> (fonti in disaccordo). Non lo conto come chiusura certa.</div>`;
+  if (tl.evidenceMajor >= 3 && tl.evidenceMajor <= 7 && c.continue === 'stop')
+    html += `<div class="tl-alert red">⛔ Hai segnato ${tl.evidenceMajor} prove maggiori e fermata: tra 3 e 7 prove non è una rotta Debtor. Debtor vuole esattamente 2, Savior 8/9.</div>`;
+  html += `<div class="tl-card" style="margin-bottom:14px"><span class="big">Ending ancora raggiungibili</span><br>
+    ${TL_ENDINGS.map(e => `<span class="tl-chip ${reachable.includes(e.id) ? (e.id==='savior' && c.fragment==='sell' ? 'risk' : '') : 'closed'}">${e.name}${reachable.includes(e.id) ? '' : ' chiuso'}${e.id==='savior' && c.fragment==='sell' && reachable.includes(e.id) ? ' (rischio da verificare)' : ''}</span>`).join('')}
+    <div class="meta">Ricalcolato dalle scelte segnate qui sotto${DATA ? ' e dalla trappola Skier/BTR letta in scheda Quest' : ''}. Le scelte in gioco sono irreversibili per personaggio.</div></div>`;
+  html += '<div class="tl-grid">' + TL_ENDINGS.map(e => `<div class="tl-card ${tl.target===e.id?'target':''} ${reachable.includes(e.id)?'':'closed'}">
+      <span class="qname">${e.name}</span>${reachable.includes(e.id)?'':'<span class="badge warn">chiuso</span>'}
+      ${+tl.spoiler >= 1 ? `<div class="meta">Alleato: ${esc(e.ally)} · ${esc(e.idea)}</div>` : ''}
+      <div class="meta">Costo/grind: ${esc(e.cost)}</div>
+      <div class="meta">Ricompensa cash ${tl.mode.toUpperCase()}: ${esc(e.cash[tl.mode])}</div>
+      <div class="qactions"><button class="small" data-tl-target="${e.id}">Scegli come target</button></div>
+    </div>`).join('') + '</div>';
+  html += `<div class="filters"><span class="big">Percorso ${target ? target.name : '(tronco comune + prove)'}</span>
+    <div class="progress"><div style="width:${steps.length ? Math.round(doneCount/steps.length*100) : 0}%"></div></div>
+    <span class="status">${doneCount}/${steps.length} tappe</span>
+    ${next ? `<span class="status">Prossimo passo: <b>${esc(next.title)}</b></span>` : '<span class="ok">Percorso completato 🎉</span>'}
+    ${tl.target==='open' ? '<span class="status">Con “tieni tutto aperto” mostro tronco e capitoli prove, non i rami finali: scegli un target per il percorso filtrato completo.</span>' : ''}
+    ${(tl.target==='survivor'||tl.target==='fallen') ? '<span class="status">Capitoli paralleli/prove non servono a questo ending: nascosti dal percorso.</span>' : ''}
+  </div>`;
+  let lastPhase = '';
+  for (const st of steps) {
+    if (st.phase !== lastPhase) { html += `<h3 class="loyalty">${esc(st.phase)}</h3>`; lastPhase = st.phase; }
+    const done = !!tl.done[st.id];
+    html += `<div class="tl-step ${done?'done':''} ${next && next.id===st.id?'next':''}">
+      <input type="checkbox" data-tl-step="${st.id}" ${done?'checked':''} title="Tappa completata">
+      <div><span class="qname">${esc(st.title)}</span>${next && next.id===st.id ? '<span class="badge kappa">prossimo passo</span>' : ''}
+      ${+tl.spoiler >= 1 ? `<div class="meta">${esc(st.detail)}</div>` : ''}</div></div>`;
+  }
+  html += `<div class="tl-card" style="margin:14px 0"><span class="big">Prove (evidence)</span>
+    <div style="margin-top:8px">
+      <span class="tl-count">Maggiori <button data-tl-ev="major|-1">−</button><b>${tl.evidenceMajor}/9</b><button data-tl-ev="major|1">+</button></span>
+      <span class="tl-count">Minori opzionali <button data-tl-ev="minor|-1">−</button><b>${tl.evidenceMinor}/36</b><button data-tl-ev="minor|1">+</button></span>
+    </div>
+    <div class="meta">Savior: 8/9 maggiori. Debtor: esattamente 2. Minori: opzionali, consegnale prima della conferma finale.</div></div>`;
+  html += '<h2 class="trader">Scelte e avvisi preventivi</h2><p class="status">Segna una scelta solo quando l’hai fatta in gioco. Prima di farla, leggi cosa chiude: l’effetto è scritto sul pulsante.</p>';
+  for (const ch of TL_CHOICES) {
+    html += `<div class="tl-card" style="margin-bottom:10px"><span class="qname">${esc(ch.title)}</span>
+      <div class="meta">${esc(ch.when)}</div><div class="tl-choice">
+      ${ch.options.map(o => `<button class="${c[ch.id]===o.v?'selected':''} ${o.danger?'danger-opt':''}" data-tl-choice="${ch.id}|${o.v}" title="${esc(o.effect)}">${esc(o.label)}</button>`).join('')}
+      ${tl.choices[ch.id] ? `<button data-tl-clear="${ch.id}">Togli segno</button>` : ''}
+      </div>
+      ${ch.options.map(o => `<div class="meta">${c[ch.id]===o.v ? '➡ ' : ''}<b>${esc(o.label)}:</b> ${esc(o.effect)}</div>`).join('')}
+    </div>`;
+  }
+  const itemGroups = tl.target === 'open' ? ['common','savior','debtor','survivor','fallen'] : ['common', tl.target];
+  html += '<h2 class="trader">Oggetti da accumulare presto</h2><div class="tl-grid">' + itemGroups.map(g => `<div class="tl-card">
+    <span class="qname">${g==='common' ? 'Tronco comune' : TL_ENDINGS.find(e=>e.id===g).name}</span>
+    ${(TL_ITEMS[g]||[]).map(([name,note],i) => { const id='item-'+g+'-'+i; return `<label style="display:flex;align-items:flex-start;gap:8px;margin-top:8px">
+      <input type="checkbox" data-tl-step="${id}" ${tl.done[id]?'checked':''}><span><b>${esc(name)}</b><br><span class="meta">${esc(note)}</span></span></label>`; }).join('')}
+    </div>`).join('') + '</div>';
+  html += `<div class="tl-card"><span class="big">Timer e finestre</span>
+    <div class="meta" style="margin-top:6px">Terminal: finestra notturna nota 21:00–06:00 da Shoreline. Craft/attese storyline possono durare ore o giorni con hideout alimentato.</div>
+    <div style="margin-top:10px"><b>Timer Survivor 72h</b> (solo rotta valigetta tenuta):
+    ${tl.survivorDeadline ? `<span class="${tl.survivorDeadline>Date.now()?'ok':'err'}">${tlFmtLeft(tl.survivorDeadline-Date.now())}</span>
+      <button class="small" id="tlTimerClear">Azzera timer</button>`
+      : '<button class="small" id="tlTimerStart">Avvia timer 72h</button>'}
+    </div>
+    <div class="meta">Il timer resta salvato per questo profilo in questo browser; ricarica la scheda per aggiornare il conto alla rovescia.</div></div>`;
+  html += `<p class="src" style="margin-top:14px">Onestà dati: 4 ending, bivio The Ticket e trappola Skier sono confermati da più fonti; frammento Item #1156, EXP Survivor, retry Terminal,
+    variante PvE Fence, accesso Lightkeeper e differenze Seasonal sono <b>da verificare</b> e marcati tali. Tappe aggregate curate a mano perché tarkov.dev non espone capitoli/scelte:
+    per il dettaglio passo passo usa Wiki/Foto zona dalle quest e le guide collegate in fondo alla pagina. Modalità Seasonal: stessa rotta assunta, ricompense da verificare, progresso separato solo se lo segni su un profilo diverso.</p>`;
+  el.innerHTML = html;
+  $('#tlTarget').addEventListener('change', e => { tl.target = e.target.value; saveState(); renderTrackline(); });
+  $('#tlMode').addEventListener('change', e => { tl.mode = e.target.value; saveState(); renderTrackline(); });
+  $('#tlSpoiler').addEventListener('change', e => { tl.spoiler = +e.target.value; saveState(); renderTrackline(); });
+  el.querySelectorAll('[data-tl-target]').forEach(b => b.addEventListener('click', () => { tl.target = b.dataset.tlTarget; saveState(); renderTrackline(); }));
+  el.querySelectorAll('[data-tl-step]').forEach(cb => cb.addEventListener('change', () => { tl.done[cb.dataset.tlStep] = cb.checked; saveState(); renderTrackline(); }));
+  el.querySelectorAll('[data-tl-choice]').forEach(b => b.addEventListener('click', () => {
+    const [id, v] = b.dataset.tlChoice.split('|');
+    const opt = TL_CHOICES.find(x => x.id === id).options.find(o => o.v === v);
+    if (opt && opt.danger && !confirm(opt.label + '\n\n' + opt.effect + '\n\nSegni questa scelta come già fatta in gioco per ' + profileName + '?')) return;
+    tl.choices[id] = v; saveState(); renderTrackline();
+  }));
+  el.querySelectorAll('[data-tl-clear]').forEach(b => b.addEventListener('click', () => { delete tl.choices[b.dataset.tlClear]; saveState(); renderTrackline(); }));
+  el.querySelectorAll('[data-tl-ev]').forEach(b => b.addEventListener('click', () => {
+    const [kind, d] = b.dataset.tlEv.split('|');
+    if (kind === 'major') tl.evidenceMajor = Math.max(0, Math.min(9, tl.evidenceMajor + (+d)));
+    else tl.evidenceMinor = Math.max(0, Math.min(36, tl.evidenceMinor + (+d)));
+    saveState(); renderTrackline();
+  }));
+  const ts = $('#tlTimerStart'); if (ts) ts.addEventListener('click', () => { tl.survivorDeadline = Date.now() + 72*3600000; saveState(); renderTrackline(); });
+  const tc = $('#tlTimerClear'); if (tc) tc.addEventListener('click', () => { tl.survivorDeadline = 0; saveState(); renderTrackline(); });
+}
+
 // ---------- vista Prezzi ----------
 function renderPrices() {
   const el = $('#tab-prices');
@@ -1196,17 +1482,18 @@ $('#profile').addEventListener('change', e => {
   localStorage.setItem('tarkov-profile', profile);
   state = loadState();
   normalizeState();
-  syncProfileUI(); renderAll();
+  syncProfileUI(); renderAll(); try { renderTrackline(); } catch (e) { console.error(e); }
 });
 
 $('#btnWipe').addEventListener('click', () => {
-  if (!confirm('Nuovo wipe per il profilo ' + (profile === 'colo' ? 'Colo' : 'Gianz') + ': azzero quest, obiettivi, hideout e oggetti posseduti? L\'altro profilo non viene toccato.')) return;
+  if (!confirm('Nuovo wipe per il profilo ' + (profile === 'colo' ? 'Colo' : 'Gianz') + ': azzero quest, obiettivi, hideout, oggetti posseduti e trackline ending? L\'altro profilo non viene toccato.')) return;
   const keepFav = state.favoriteMaps || []; state = freshState(); state.setupDone = true; state.favoriteMaps = keepFav;
-  saveState(); renderAll();
+  saveState(); renderAll(); try { renderTrackline(); } catch (e) { console.error(e); }
 });
 $('#btnSetupDone').addEventListener('click', () => { state.setupDone = true; saveState(); renderAll(); });
 
 syncProfileUI();
+try { renderTrackline(); } catch (e) { console.error(e); }
 loadData(false);
 </script>
 </body>
