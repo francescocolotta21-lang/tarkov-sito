@@ -190,6 +190,14 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   .tl-count { display:inline-flex; align-items:center; gap:7px; margin:4px 14px 4px 0; }
   .tl-count button { padding:2px 10px; }
   .ok { color:#b5d69a; }
+  .goal-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; margin-bottom:14px; }
+  .goal-card { background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:12px 14px; cursor:pointer; text-align:left; width:100%; }
+  .goal-card.selected { border-color:#c8a24a; box-shadow:0 0 0 1px #c8a24a; }
+  .ach-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:12px; }
+  .ach-card { display:flex; gap:11px; align-items:flex-start; background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:12px 14px; }
+  .ach-card.done { opacity:.55; }
+  .ach-card img { width:52px; height:52px; object-fit:contain; background:#101216; border-radius:8px; flex:none; }
+  .ach-card input[type=checkbox] { width:19px; height:19px; margin-top:3px; accent-color:#c8a24a; cursor:pointer; flex:none; }
 
   /* Apertura Colo & Gianz (video di Francesco) */
   body.intro-lock { overflow:hidden; }
@@ -289,6 +297,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   </div>
   <nav>
     <button data-tab="quest" class="active">Quest</button>
+    <button data-tab="obiettivi">Obiettivi</button>
     <button data-tab="hideout">Hideout</button>
     <button data-tab="needed">Oggetti da tenere</button>
     <button data-tab="prices">Prezzi flea</button>
@@ -304,6 +313,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
     <button class="small" id="btnSetupDone" style="margin-left:8px">Ho capito</button>
   </div>
   <section id="tab-quest"></section>
+  <section id="tab-obiettivi" class="hidden"></section>
   <section id="tab-hideout" class="hidden"></section>
   <section id="tab-needed" class="hidden"></section>
   <section id="tab-prices" class="hidden"></section>
@@ -324,6 +334,7 @@ window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
   <a href="https://tarkov.help/en/quest/the-ticket" target="_blank" rel="noopener">tarkov.help</a>,
   <a href="https://questberry.app/guides/escape-from-tarkov/story-chapters/" target="_blank" rel="noopener">Questberry</a>):
   tarkov.dev non espone capitoli/scelte, i requisiti possono cambiare a ogni patch e i dati contestati sono marcati «da verificare». Nessun testo di guide copiato.
+  Obiettivi: Kappa dalle quest marcate kappaRequired da tarkov.dev più i loro prerequisiti; Lightkeeper derivato dalle quest del trader Lightkeeper più prerequisiti (la fonte al momento non marca lightkeeperRequired: conteggi da verificare dopo il rework loyalty/prerequisiti). Achievement dai dati tarkov.dev (nome, descrizione, rarità, percentuale giocatori), spunte manuali per profilo.
   Progresso salvato solo in questo browser, separato per profilo (Colo/Gianz): se cambi browser o cancelli i dati del sito, il progresso si perde.
 </footer>
 <script>
@@ -491,7 +502,8 @@ const fmt = n => (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString(
 const PROFILES = ['colo', 'gianz'];
 let profile = localStorage.getItem('tarkov-profile');
 if (!PROFILES.includes(profile)) profile = 'colo';
-function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [], trackline: freshTrackline() }; }
+function freshState() { return { level: 1, loyalty: {}, doneTasks: {}, objCounts: {}, hideoutLevels: {}, neededHave: {}, setupDone: false, favoriteMaps: [], trackline: freshTrackline(), objectives: freshObjectives() }; }
+function freshObjectives() { return { goal: 'kappa', achievementDone: {} }; }
 function freshTrackline() { return { target: 'open', mode: 'pvp', spoiler: 0, done: {}, choices: {}, evidenceMajor: 0, evidenceMinor: 0, survivorDeadline: 0 }; }
 function normalizeState() {
   if (!Array.isArray(state.favoriteMaps)) state.favoriteMaps = [];
@@ -501,6 +513,9 @@ function normalizeState() {
   for (const k of Object.keys(d)) if (tl[k] == null) tl[k] = d[k];
   if (!tl.done || typeof tl.done !== 'object') tl.done = {};
   if (!tl.choices || typeof tl.choices !== 'object') tl.choices = {};
+  if (!state.objectives || typeof state.objectives !== 'object') state.objectives = freshObjectives();
+  if (!state.objectives.achievementDone || typeof state.objectives.achievementDone !== 'object') state.objectives.achievementDone = {};
+  if (!['kappa','lightkeeper','finale','achievement'].includes(state.objectives.goal)) state.objectives.goal = 'kappa';
 }
 function loadState() {
   try { return JSON.parse(localStorage.getItem('tarkov-progress-' + profile) || 'null') || freshState(); }
@@ -553,11 +568,12 @@ async function loadData(force) {
   const status = $('#status');
   if (!force) {
     const cached = await cacheGet('dataset');
-    if (cached && cached.tasks && cached.version === 3) {
+    if (cached && cached.tasks && (cached.version === 4 || cached.version === 3)) {
       DATA = cached;
+      if (!Array.isArray(DATA.achievements)) DATA.achievements = [];
       renderAll();
       status.textContent = 'Dati in cache del ' + new Date(DATA.fetchedAt).toLocaleString('it-IT') + '. Controllo aggiornamenti…';
-      if (DATA.mapDetails && Date.now() - DATA.fetchedAt < 5 * 60 * 1000) { status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT'); return; }
+      if (DATA.version === 4 && DATA.mapDetails && Date.now() - DATA.fetchedAt < 5 * 60 * 1000) { status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT'); return; }
     }
   }
   try {
@@ -627,7 +643,13 @@ async function loadData(force) {
         stations: (l.stationLevelRequirements || []).map(r => ({ station: r.station, level: r.level }))
       }))
     })).sort((a, b) => a.name.localeCompare(b.name));
-    DATA = { version: 3, tasks, traders, traderMaxLoyalty, maps, mapDetails, hideout, items, fetchedAt: Date.now() };
+    const achievements = Object.values(tasksRaw.achievements || {}).map(a => ({
+      id: a.id, name: tr(tasksEn, a.name, a.normalizedName), normalized: a.normalizedName || '',
+      desc: tr(tasksEn, a.description, ''), hidden: !!a.hidden,
+      side: a.normalizedSide || '', rarity: a.normalizedRarity || '',
+      percent: a.playersCompletedPercent ?? null, image: a.imageLink || ''
+    })).sort((a, b) => a.name.localeCompare(b.name));
+    DATA = { version: 4, tasks, traders, traderMaxLoyalty, maps, mapDetails, hideout, items, achievements, fetchedAt: Date.now() };
     await cacheSet('dataset', DATA);
     status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT') + ' · ' + tasks.length + ' quest';
     renderAll();
@@ -687,7 +709,7 @@ function renderAll() {
   if (!DATA) return;
   $('#level').value = state.level;
   $('#setupBanner').classList.toggle('hidden', !!state.setupDone);
-  for (const render of [renderQuest, renderHideout, renderNeeded, renderPrices, renderMaps, renderTrackline]) {
+  for (const render of [renderQuest, renderObjectives, renderHideout, renderNeeded, renderPrices, renderMaps, renderTrackline]) {
     try { render(); } catch (e) { console.error(e); }
   }
 }
@@ -1112,10 +1134,11 @@ function questPointsOnMap(t, mapId) {
 }
 function switchTab(tab) {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x.dataset.tab === tab));
-  for (const name of ['quest', 'hideout', 'needed', 'prices', 'maps', 'trackline'])
+  for (const name of ['quest', 'obiettivi', 'hideout', 'needed', 'prices', 'maps', 'trackline'])
     $('#tab-' + name).classList.toggle('hidden', name !== tab);
   if (tab === 'maps') { try { renderMaps(); } catch (e) { console.error(e); } }
   if (tab === 'trackline') { try { renderTrackline(); } catch (e) { console.error(e); } }
+  if (tab === 'obiettivi') { try { renderObjectives(); } catch (e) { console.error(e); } }
 }
 function openMap(mapId, variant, questId) {
   const detail = mapDetailList().find(m => m.id === mapId);
@@ -1350,6 +1373,248 @@ function renderMaps() {
     saveState(); renderMaps();
   }));
   initMapViewer();
+}
+
+
+// ---------- vista Obiettivi (Kappa / Lightkeeper / Finale / Achievement) ----------
+// Idea di Gian: scegli l'obiettivo, il tracker filtra le quest da dare
+// priorità per arrivarci subito. Achievement dai dati tarkov.dev
+// (endpoint tasks, campo achievements): spunte manuali per profilo.
+const ACH_LINKS = {
+  'the-kappa-path': ['Kappa'], 'dawn-of-a-new-era': ['Kappa'],
+  'one-is-good-two-is-better': ['Kappa'], 'we-have-hardcore-at-home': ['Kappa'],
+  'firefly': ['Lightkeeper'], 'among-strangers': ['Lightkeeper'],
+  'savior': ['Finale Savior'], 'savior-pve-zone': ['Finale Savior'],
+  'debtor': ['Finale Debtor'], 'debtor-pve-zone': ['Finale Debtor'],
+  'fallen': ['Finale Fallen'], 'fallen-pve-zone': ['Finale Fallen'],
+  'prestigious': ['Prestige'], 'more-prestigious': ['Prestige'],
+  'keeping-up-the-pace': ['Prestige'], 'higher-and-higher': ['Prestige'],
+  'five-plus': ['Prestige'], 'no-limit-to-perfection': ['Prestige']
+};
+function achLinks(a) {
+  const links = [...(ACH_LINKS[a.normalized] || [])];
+  // Due achievement si chiamano Survivor: solo quello leggendario è il finale.
+  if (a.normalized === 'survivor' && a.rarity === 'legendary') links.push('Finale Survivor');
+  if (a.normalized === 'survivor-pve-zone') links.push('Finale Survivor');
+  return links;
+}
+let achQuery = '';
+let achFilter = 'all';
+function goalTaskIds(goal) {
+  // Quest dell'obiettivo + tutti i prerequisiti transitivi: senza quelli
+  // la quest finale non si sblocca, quindi vanno in lista prioritaria.
+  const byId = taskById();
+  let seeds = [];
+  if (goal === 'kappa') seeds = DATA.tasks.filter(t => t.kappa);
+  else if (goal === 'lightkeeper') seeds = DATA.tasks.filter(t => t.lightkeeper);
+  const seen = new Set(), stack = seeds.map(t => t.id);
+  while (stack.length) {
+    const id = stack.pop();
+    if (seen.has(id) || !byId[id]) continue;
+    seen.add(id);
+    for (const r of byId[id].reqs) stack.push(r);
+  }
+  return seen;
+}
+function goalPriorityTasks(goal) {
+  const ids = goalTaskIds(goal);
+  const unlocks = {};
+  for (const t of DATA.tasks) if (ids.has(t.id))
+    for (const r of t.reqs) if (ids.has(r)) unlocks[r] = (unlocks[r] || 0) + 1;
+  const rank = t => { const st = questStatus(t);
+    return st.done ? 3 : st.unlocked ? (st.unknowns.length ? 1 : 0) : 2; };
+  return DATA.tasks.filter(t => ids.has(t.id)).sort((a, b) =>
+    rank(a) - rank(b) ||
+    questStatus(a).blockers.length - questStatus(b).blockers.length ||
+    (unlocks[b.id] || 0) - (unlocks[a.id] || 0) ||
+    (taskLoyalty(a) ?? 1) - (taskLoyalty(b) ?? 1) ||
+    a.minLevel - b.minLevel || a.name.localeCompare(b.name))
+    .map(t => ({ t, unlocks: unlocks[t.id] || 0 }));
+}
+function goalQuestRowHtml(t, unlocks, isNext) {
+  const st = questStatus(t);
+  const ll = taskLoyalty(t);
+  const statusLabel = st.done ? 'completata'
+    : st.unlocked ? (st.unknowns.length ? 'sbloccata ora · verifica in gioco' : 'sbloccata ora')
+    : 'bloccata';
+  return `<div class="tl-step ${st.done ? 'done' : ''} ${isNext ? 'next' : ''}">
+    <input type="checkbox" data-goal-task="${t.id}" ${st.done ? 'checked' : ''} title="Quest completata">
+    <div><span class="qname">${esc(t.name)}</span>
+      ${isNext ? '<span class="badge kappa">prossimo passo</span>' : ''}
+      ${t.kappa ? '<span class="badge kappa">Kappa</span>' : ''}
+      ${t.lightkeeper ? '<span class="badge kappa">Lightkeeper</span>' : ''}
+      ${ll != null ? `<span class="badge loyalty">LL${ll}</span>` : ''}
+      ${unlocks ? `<span class="badge fir">sblocca ${unlocks} quest dell’obiettivo</span>` : ''}
+      <div class="meta">${esc(DATA.traders[t.trader] || '')}${t.map ? ' · ' + esc(DATA.maps[t.map] || '') : ''} · ${t.minLevel > 0 ? 'livello ' + t.minLevel + '+' : 'livello non dichiarato'} · ${statusLabel}</div>
+      ${st.blockers.length && !st.done ? `<div class="meta">Manca: ${st.blockers.map(esc).join(' · ')}</div>` : ''}
+      ${st.unlocked && st.unknowns.length ? `<div class="meta">Non verificato qui: ${st.unknowns.map(esc).join(' · ')}</div>` : ''}
+      <div class="qactions">
+        ${t.wiki ? `<a href="${esc(t.wiki)}" target="_blank" rel="noopener"><button class="small">Wiki</button></a>` : ''}
+        ${helpUrl(t) ? `<a href="${esc(helpUrl(t))}" target="_blank" rel="noopener"><button class="small">📷 Foto zona</button></a>` : ''}
+      </div>
+    </div></div>`;
+}
+function linkedAchievementsHtml(goalLabel) {
+  const list = (DATA.achievements || []).filter(a => achLinks(a).some(l => l.startsWith(goalLabel)));
+  if (!list.length) return '';
+  return `<h2 class="trader">Achievement collegati</h2>
+    <p class="status">Spesso combaciano con questo obiettivo: spunta qui o nella lista Achievement, è la stessa spunta per profilo.</p>
+    <div class="ach-grid">${list.map(achCardHtml).join('')}</div>`;
+}
+function achCardHtml(a) {
+  const done = !!state.objectives.achievementDone[a.id];
+  const links = achLinks(a);
+  return `<div class="ach-card ${done ? 'done' : ''}">
+    <input type="checkbox" data-ach="${a.id}" ${done ? 'checked' : ''} title="Achievement ottenuto">
+    ${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : ''}
+    <div><span class="qname">${esc(a.name)}</span>
+      ${a.rarity ? `<span class="badge kappa">${esc(a.rarity)}</span>` : ''}
+      ${a.hidden ? '<span class="badge warn">nascosto in gioco</span>' : ''}
+      ${links.map(l => `<span class="badge fir">${esc(l)}</span>`).join('')}
+      <div class="meta">${esc(a.desc)}</div>
+      <div class="meta">${a.side ? esc(a.side) + ' · ' : ''}${a.percent != null ? a.percent + '% dei giocatori' : 'percentuale non dichiarata'}</div>
+    </div></div>`;
+}
+function renderObjectives() {
+  const el = $('#tab-obiettivi'); if (!el) return;
+  normalizeState();
+  const profileName = profile === 'colo' ? 'Colo' : 'Gianz';
+  if (!DATA) {
+    el.innerHTML = '<p class="status">Carico i dati da tarkov.dev…</p>';
+    return;
+  }
+  const goal = state.objectives.goal;
+  const kappaList = goalPriorityTasks('kappa');
+  const lkList = goalPriorityTasks('lightkeeper');
+  const achAll = DATA.achievements || [];
+  const achDone = achAll.filter(a => state.objectives.achievementDone[a.id]).length;
+  const tl = tlState();
+  const goalCard = (id, title, detail, done, total) => `<button class="goal-card ${goal === id ? 'selected' : ''}" data-goal="${id}">
+      <span class="qname">${title}</span>
+      <div class="meta">${detail}</div>
+      <div class="progress" style="margin-top:8px"><div style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div>
+      <div class="meta">${done}/${total}</div>
+    </button>`;
+  let html = `<div class="filters"><span class="big">Obiettivi · ${profileName}</span>
+    <span class="status">Scegli l’obiettivo: sotto trovi la lista prioritaria per arrivarci subito, sbloccate ora in cima. Spunte e obiettivo separati per profilo.</span></div>
+    <div class="goal-grid">
+      ${goalCard('kappa', '🎯 Kappa', 'Container Kappa: quest marcate Kappa + prerequisiti, Collector in fondo alla catena.', kappaList.filter(x => isDone(x.t)).length, kappaList.length)}
+      ${goalCard('lightkeeper', '🔦 Lightkeeper', 'Quest del trader Lightkeeper + prerequisiti per sbloccarlo e proseguire la sua linea.', lkList.filter(x => isDone(x.t)).length, lkList.length)}
+      ${goalCard('finale', '🏁 Finale', 'Savior, Debtor, Survivor o Fallen: percorso e avvisi decisioni dalla Trackline.', tlFilteredSteps().filter(st => tl.done[st.id]).length, tlFilteredSteps().length)}
+      ${goalCard('achievement', '🏆 Achievement', 'Tutti gli achievement dai dati tarkov.dev, con collegamenti a Kappa, Lightkeeper e finali.', achDone, achAll.length)}
+    </div>`;
+  if (goal === 'kappa' || goal === 'lightkeeper') {
+    const list = goal === 'kappa' ? kappaList : lkList;
+    const todo = list.filter(x => !isDone(x.t));
+    const next = todo.find(x => questStatus(x.t).unlocked) || todo[0];
+    html += `<div class="filters"><span class="big">Priorità ${goal === 'kappa' ? 'Kappa' : 'Lightkeeper'}</span>
+      <span class="status">${list.filter(x => isDone(x.t)).length}/${list.length} quest · ${todo.filter(x => questStatus(x.t).unlocked).length} sbloccate ora</span>
+      ${next ? `<span class="status">Prossimo passo: <b>${esc(next.t.name)}</b></span>` : '<span class="ok">Obiettivo completato 🎉</span>'}
+      <span class="status">Ordine: sbloccate ora, poi meno blocchi, poi chi sblocca più quest dell’obiettivo, loyalty e livello.</span></div>`;
+    html += goal === 'kappa'
+      ? `<div class="tl-alert yellow">⚠ Conteggi Kappa <b>da verificare</b>: tarkov.dev al momento marca ${DATA.tasks.filter(t => t.kappa).length} quest dirette Kappa (Collector e la sua catena) dopo il rework loyalty/prerequisiti. Se in gioco Collector chiede altro, la lista va aggiornata dai dati nuovi.</div>`
+      : `<div class="tl-alert yellow">⚠ Lightkeeper <b>da verificare</b>: la fonte al momento non marca le quest lightkeeperRequired, quindi la lista è derivata dalle quest del trader Lightkeeper più i loro prerequisiti transitivi (${list.length} quest). Controlla in gioco se la catena di sblocco corrisponde.</div>`;
+    html += todo.length
+      ? todo.map(x => goalQuestRowHtml(x.t, x.unlocks, next && next.t.id === x.t.id)).join('')
+      : '<p class="status">Nessuna quest rimasta per questo obiettivo.</p>';
+    const doneList = list.filter(x => isDone(x.t));
+    if (doneList.length)
+      html += `<h2 class="trader">Già fatte</h2>` + doneList.map(x => goalQuestRowHtml(x.t, x.unlocks, false)).join('');
+    html += linkedAchievementsHtml(goal === 'kappa' ? 'Kappa' : 'Lightkeeper');
+  } else if (goal === 'finale') {
+    const c = tlEffectiveChoices(), reachable = tlReachable();
+    const target = TL_ENDINGS.find(e => e.id === tl.target);
+    const steps = tlFilteredSteps();
+    const next = steps.find(st => !tl.done[st.id]);
+    html += `<div class="filters"><span class="big">Obiettivo Finale</span>
+      <label>Finale <select id="goalFinale">
+        <option value="open" ${tl.target === 'open' ? 'selected' : ''}>Tieni tutto aperto</option>
+        ${TL_ENDINGS.map(e => `<option value="${e.id}" ${tl.target === e.id ? 'selected' : ''}>${e.name}</option>`).join('')}
+      </select></label>
+      <button class="small" id="goalGoTrackline">Apri Trackline ending</button>
+      <span class="status">${steps.filter(st => tl.done[st.id]).length}/${steps.length} tappe${next ? ' · prossimo passo: <b>' + esc(next.title) + '</b>' : ''}</span></div>`;
+    html += `<div class="tl-card" style="margin-bottom:12px"><span class="big">Finali ancora raggiungibili</span><br>
+      ${TL_ENDINGS.map(e => `<span class="tl-chip ${reachable.includes(e.id) ? '' : 'closed'}">${e.name}${reachable.includes(e.id) ? '' : ' chiuso'}</span>`).join('')}
+      <div class="meta">Ricalcolato dalle scelte segnate in Trackline e dalla trappola Skier/BTR letta in scheda Quest.</div></div>`;
+    if (target && !reachable.includes(target.id))
+      html += `<div class="tl-alert red">⛔ Il finale scelto <b>${target.name}</b> risulta chiuso con le scelte segnate. Apri la Trackline per vedere quale scelta lo ha chiuso.</div>`;
+    html += `<div class="tl-alert ${c.case ? 'green' : 'yellow'}">🧳 <b>Valigetta corazzata (Falling Skies):</b>
+      ${c.case === 'prapor' ? 'segnata come data a <b>Prapor</b>: Survivor costa 300M ₽, ma la valigetta va recuperata via Lightkeeper.'
+        : c.case === 'keep' ? 'segnata come <b>tenuta</b>: salti il recupero Lightkeeper, ma Survivor costa 500M ₽ + task entro 72h e Fallen aggiunge consegne pesanti.'
+        : 'non ancora segnata. Darla a Prapor o tenerla <b>non chiude nessun finale</b>, cambia costi e passaggi: se la consegni potrai fare Survivor a 300M ₽ (con recupero via Lightkeeper), se la tieni Survivor costa 500M ₽ + task 72h.'}
+      Segna la scelta in Trackline solo quando l’hai fatta in gioco.</div>`;
+    if (c.btr === 'skier')
+      html += `<div class="tl-alert red">⛔ <b>Skier contro BTR:</b> Choose Your Friends Wisely risulta completata${tlQuestDoneByName('choose-your-friends-wisely') ? ' (letta dalla scheda Quest)' : ''}: questa scelta <b>chiude Savior</b>, manca BTR Driver 0.4. Alternativa per Savior: The Price of Independence.</div>`;
+    else if (!c.btr)
+      html += `<div class="tl-alert yellow">⚠ <b>Skier contro BTR:</b> stai facendo la quest line di Skier contro il BTR? Se prosegui oltre <b>Choose Your Friends Wisely</b> ti precludi <b>Savior</b>, senza avviso in gioco. Per Savior fai <b>The Price of Independence</b> del BTR Driver.</div>`;
+    else
+      html += `<div class="tl-alert green">✅ <b>BTR:</b> The Price of Independence segnata, strada giusta per Savior (BTR Driver 0.4).</div>`;
+    html += `<h2 class="trader">Prossime tappe ${target ? target.name : '(tronco comune + prove)'}</h2>`;
+    html += steps.filter(st => !tl.done[st.id]).slice(0, 8).map(st =>
+      `<div class="tl-step ${next && next.id === st.id ? 'next' : ''}">
+        <input type="checkbox" data-goal-tl-step="${st.id}" title="Tappa completata">
+        <div><span class="qname">${esc(st.title)}</span>${next && next.id === st.id ? '<span class="badge kappa">prossimo passo</span>' : ''}
+        <div class="meta">${esc(st.phase)} · ${esc(st.detail)}</div></div></div>`).join('')
+      || '<p class="status">Percorso completato 🎉</p>';
+    html += '<p class="status">Lista completa, scelte, prove, oggetti e timer stanno nella scheda Trackline ending: qui vedi obiettivo, alert decisioni e prossime tappe.</p>';
+    html += linkedAchievementsHtml('Finale');
+  } else if (goal === 'achievement') {
+    const q = achQuery.trim().toLowerCase();
+    let list = achAll.filter(a => {
+      if (q && !(a.name + ' ' + a.desc).toLowerCase().includes(q)) return false;
+      const done = !!state.objectives.achievementDone[a.id];
+      if (achFilter === 'linked' && !achLinks(a).length) return false;
+      if (achFilter === 'todo' && done) return false;
+      if (achFilter === 'done' && !done) return false;
+      if (['common', 'rare', 'legendary', 'seasonal'].includes(achFilter) && a.rarity !== achFilter) return false;
+      if (achFilter === 'hidden' && !a.hidden) return false;
+      return true;
+    }).sort((a, b) =>
+      (!!state.objectives.achievementDone[a.id]) - (!!state.objectives.achievementDone[b.id]) ||
+      (achLinks(b).length > 0) - (achLinks(a).length > 0) ||
+      (b.percent ?? -1) - (a.percent ?? -1) || a.name.localeCompare(b.name));
+    html += `<div class="filters">
+      <input type="search" id="achQ" placeholder="Cerca achievement…" value="${esc(achQuery)}" style="min-width:220px">
+      <select id="achFilter">
+        ${[['all','Tutti'],['linked','Collegati a Kappa/Lightkeeper/finali'],['todo','Da fare'],['done','Fatti'],
+           ['common','Common'],['rare','Rare'],['legendary','Legendary'],['seasonal','Seasonal'],['hidden','Nascosti in gioco']]
+          .map(([v, l]) => `<option value="${v}" ${achFilter === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select>
+      <span class="status">${achDone}/${achAll.length} ottenuti · ${list.length} mostrati · collegati in cima, poi i più comuni tra i giocatori</span>
+      <div class="progress"><div style="width:${achAll.length ? Math.round(achDone / achAll.length * 100) : 0}%"></div></div>
+    </div>
+    <p class="status">Achievement dai dati tarkov.dev, spunte manuali per profilo ${profileName}. Quelli con badge verde combaciano con Kappa, Lightkeeper, finali o Prestige: la stessa spunta si vede anche nelle altre viste obiettivo. Percentuali e descrizioni possono cambiare a ogni patch, dati da verificare in gioco.</p>`;
+    html += list.length ? `<div class="ach-grid">${list.map(achCardHtml).join('')}</div>`
+      : '<p class="status">Nessun achievement con questi filtri.</p>';
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('[data-goal]').forEach(b => b.addEventListener('click', () => {
+    state.objectives.goal = b.dataset.goal; saveState(); renderObjectives();
+  }));
+  el.querySelectorAll('[data-goal-task]').forEach(cb => cb.addEventListener('change', () => {
+    const before = new Set(DATA.tasks.filter(isAvailable).map(t => t.id));
+    if (cb.checked) state.doneTasks[cb.dataset.goalTask] = true; else delete state.doneTasks[cb.dataset.goalTask];
+    saveState(); noteNewlyUnlocked(before); renderAll();
+  }));
+  el.querySelectorAll('[data-ach]').forEach(cb => cb.addEventListener('change', () => {
+    if (cb.checked) state.objectives.achievementDone[cb.dataset.ach] = true;
+    else delete state.objectives.achievementDone[cb.dataset.ach];
+    saveState(); renderObjectives();
+  }));
+  const gf = $('#goalFinale');
+  if (gf) gf.addEventListener('change', () => { tl.target = gf.value; saveState(); renderObjectives(); renderTrackline(); });
+  const gt = $('#goalGoTrackline');
+  if (gt) gt.addEventListener('click', () => switchTab('trackline'));
+  el.querySelectorAll('[data-goal-tl-step]').forEach(cb => cb.addEventListener('change', () => {
+    tl.done[cb.dataset.goalTlStep] = cb.checked; saveState(); renderObjectives(); renderTrackline();
+  }));
+  const aq = $('#achQ');
+  if (aq) aq.addEventListener('input', () => {
+    achQuery = aq.value; renderObjectives();
+    const s = $('#achQ'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  });
+  const af = $('#achFilter');
+  if (af) af.addEventListener('change', () => { achFilter = af.value; renderObjectives(); });
 }
 
 // ---------- vista Trackline ending ----------
@@ -1638,7 +1903,7 @@ $('#profile').addEventListener('change', e => {
 });
 
 $('#btnWipe').addEventListener('click', () => {
-  if (!confirm('Nuovo wipe per il profilo ' + (profile === 'colo' ? 'Colo' : 'Gianz') + ': azzero quest, obiettivi, hideout, oggetti posseduti e trackline ending? L\'altro profilo non viene toccato.')) return;
+  if (!confirm('Nuovo wipe per il profilo ' + (profile === 'colo' ? 'Colo' : 'Gianz') + ': azzero quest, obiettivi quest, hideout, oggetti posseduti, sezione Obiettivi, achievement e trackline ending? L\'altro profilo non viene toccato.')) return;
   const keepFav = state.favoriteMaps || []; state = freshState(); state.setupDone = true; state.favoriteMaps = keepFav;
   saveState(); renderAll(); try { renderTrackline(); } catch (e) { console.error(e); }
 });
