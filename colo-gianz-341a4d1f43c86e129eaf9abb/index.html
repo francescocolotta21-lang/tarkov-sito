@@ -138,7 +138,7 @@
 
 <footer>
   Dati di gioco e icone oggetti: <a href="https://tarkov.dev" target="_blank">tarkov.dev</a> (API pubblica, prezzi aggiornati circa ogni 5 minuti).
-  Dettagli e foto zone: pulsante «Wiki» su ogni quest (apre la wiki, nessuna foto copiata qui). Punti quest sulla mappa dai dati tarkov.dev; loyalty e sblocchi calcolati dai requisiti dichiarati dalla fonte, quelli non dichiarati sono segnati «da verificare».
+  Dettagli: pulsante «Wiki» su ogni quest. Foto zone passo passo: pulsante «📷 Foto zona» (apre tarkov.help, nessuna foto copiata qui; sulle quest senza pagina verificata il pulsante non compare). Punti quest sulla mappa dai dati tarkov.dev; loyalty e sblocchi calcolati dai requisiti dichiarati dalla fonte, quelli non dichiarati sono segnati «da verificare».
   Mappe interattive/2D/3D: <a href="https://tarkov.dev/maps" target="_blank">tarkov.dev</a>; artwork SVG di Shebuka e dei contributori
   <a href="https://github.com/the-hideout/tarkov-dev-svg-maps" target="_blank">tarkov-dev-svg-maps</a>, licenza CC BY-NC-SA 4.0, uso non commerciale e mai per cheat;
   crediti specifici 2D/3D indicati da tarkov.dev. Tracker manuale su finestra separata: nessuna lettura del gioco, nessun overlay, nessun cheat.
@@ -147,6 +147,160 @@
 <script>
 'use strict';
 const API = 'https://json.tarkov.dev/regular/';
+// Pulsante Foto zona: slug tarkov.help verificati il 2026-12-17 dalla sitemap
+// e dai titoli delle pagine (462 quest su 506). Chiave = normalizedName
+// tarkov.dev. Quest non in mappa: pulsante nascosto, niente link indovinati.
+// Nessuna foto/testo copiato: il pulsante apre tarkov.help.
+const HELP_SLUGS = {
+"a-big-loss-usec":"a-big-loss", "a-bitter-victory":"a-bitter-victory", "a-difficult-choice":"colleagues-part-3", "a-familiar-face":"a-familiar-face",
+"a-fuel-matter":"a-fuel-matter", "a-healthy-alternative":"healthy-alternative", "a-helping-hand":"a-helping-hand",
+"a-life-lesson-bear":"a-life-lesson", "abandoned-cargo":"abandoned-cargo", "acquaintance":"acquaintance",
+"against-the-conscience-part-1-pvp-zone":"against-conscience-1", "against-the-conscience-part-2-pvp-zone":"against-conscience-2",
+"aid-stations":"aid-stations", "airmail":"airmail", "akimbo":"akimbo", "all-is-revealed":"all-is-revealed", "all-this-filth":"all-this-filth",
+"anesthesia":"anesthesia", "antique-enthusiast":"antique-enthusiast", "ask-for-directions":"ask-for-directions", "audiophile":"audiophile",
+"audit":"audit", "back-door":"back-door", "background-check":"background-check", "bad-habit":"bad-habit", "bad-rep-evidence":"bad-rep-evidence",
+"balancing-part-1-pvp-zone":"balancing-1", "balancing-part-2-pvp-zone":"balancing-part-2", "ballet-lover":"ballet-lover",
+"battery-change":"change-battery", "battery-change-2":"change-battery", "belka-and-strelka":"squirrel-and-arrow",
+"beneath-the-streets":"beneath-the-streets", "best-job-in-the-world":"Best-Job-in-the-World", "between-two-fires-pvp-zone":"between-two-fires",
+"beyond-the-red-meat":"secrets-of-perfect-taste-part-1", "big-customer":"big-customer", "big-sale":"big-sale", "biochemistry":"biochemistry",
+"black-swan":"black-swan", "blood-in-the-water":"operation-aquarius-part-2", "booze":"booze", "break-the-deal":"break-the-deal",
+"broadcast-part-1":"broadcast-1", "broadcast-part-2":"broadcast-2", "broadcast-part-3":"broadcast-3", "broadcast-part-4":"Broadcast-4",
+"broadcast-part-5":"broadcast-5", "building-foundations":"build-bridges", "bullshit":"bullshit", "burning-rubber":"burning-rubber",
+"calibration":"calibration", "camera-action":"camera-action", "cant-drink-away-skill":"cant-drink-away-skill",
+"capturing-outposts":"capturing-outposts", "car-repair":"car-repair", "cargo-x":"cargo-x", "charity":"painkiller",
+"chemical-experiments":"chemical-experiments", "chemical-part-1":"chemical-part-1", "chemical-part-2":"chemical-part-2",
+"chemical-part-3":"chemical-part-3", "chemical-part-4":"chemical-part-4", "chemistry-closet":"the-chemistry-closet",
+"choose-your-friends-wisely":"choose-your-friends-wisely", "chumming":"chumming", "circulate":"put-it-into-circulation",
+"classified-technologies":"classified-technologies", "claustrophobia":"claustrophobia", "colleagues":"colleagues-part-1", "collector":"collector",
+"combat-proven":"combat-proven", "confidential-info":"confidential-information", "connections-up-north":"ties-in-the-north",
+"consolation-prize":"consolation-prize", "corporate-perks-bear":"corporate-perks", "corporate-secrets":"corporate-secrets",
+"counteraction-usec":"counteraction", "courtesy-visit":"courtesy-visit", "create-a-distraction-part-1-pvp-zone":"create-distraction-1",
+"create-a-distraction-part-2-pvp-zone":"create-distraction-2", "crisis":"crisis", "dandies":"dandies", "dangerous-props":"dangerous-props",
+"debtor-bear":"debtor", "debut":"debut", "decisions-decisions-pvp-zone":"decisions-decisions", "decontamination-service":"decontamination-service",
+"delivery-from-the-past":"delivery-from-the-past", "demonstration-model":"demonstration-model", "discombobulate":"outplay-and-destroy",
+"disease-history":"disease-history", "district-patrol":"city-gendarme-district-patrol", "documents":"documents", "dragnet":"dragnet",
+"dressed-to-kill":"dressed-to-kill", "drip-out-part-1-bear":"drip-out-1", "drip-out-part-1-usec":"drip-out-1", "drip-out-part-2-bear":"drip-out-2",
+"drip-out-part-2-usec":"drip-out-2", "drug-trafficking":"drug-trafficking", "eagle-eye":"eagle-eye", "ease-the-move":"make-the-move-easier",
+"easy-breezy":"test-drive-part-5", "easy-job":"easy-job", "easy-job-part-2":"easy-job", "easy-money-part-1-pvp-zone":"easy-money-1",
+"easy-money-part-2-pvp-zone":"easy-money-2", "energy-crisis":"energy-crisis", "escort":"escort", "establish-contact":"establish-contact",
+"every-hunter-knows-this":"every-hunter-knows", "exit-here":"exit-here", "fair-price-part-1":"fair-price-part-1",
+"fair-price-part-2":"fair-price-part-2", "fall-ailment":"fall-ailment", "farming":"farming", "fertilizers":"fertilizers", "first-aid":"ambulance",
+"first-in-line":"first-in-line", "fishing-gear":"fishing-gear", "fishing-place":"fishing-place",
+"following-the-bread-crumbs":"following-the-bread-crumbs", "foresters-duty":"the-duty-of-a-forester", "forge-a-friendship":"solidify-friendship",
+"friend-among-strangers":"a-friend-among-strangers", "friend-from-the-west":"friend-from-the-west", "from-hand-to-hand":"from-hand-to-hand",
+"fuel-crisis":"fuel-crisis", "fuel-shortage":"fuel-shortage", "general-wares":"general-wares", "get-a-foothold-usec":"get-a-foothold",
+"getting-some-air":"test-Drive-Part-4", "gifts-from-tarkov":"cargo-x-part-4", "glory-to-cpsu":"glory-to-cpsu2",
+"glory-to-cpsu-part-1":"glory-to-cpsu2", "goals-and-means":"goals-and-means", "golden-swag":"golden-swag", "gratitude":"gratitude",
+"green-corridor-bear":"Green-Corridor", "grenadier":"grenadier", "gunsmith-ak-105-bear":"gunsmith-part-10", "gunsmith-akm-bear":"gunsmith-part-6",
+"gunsmith-aks-74n-bear":"gunsmith-part-8", "gunsmith-aks-74u":"gunsmith-part-2", "gunsmith-as-val-bear":"gunsmith-part-15",
+"gunsmith-hk-mp5":"gunsmith-part-3", "gunsmith-m4a1-usec":"gunsmith-part-7", "gunsmith-master-part-1":"gunsmith-part-14",
+"gunsmith-master-part-10":"gunsmith-part-23", "gunsmith-master-part-11":"gunsmith-part-24", "gunsmith-master-part-12":"gunsmith-old-friends-request",
+"gunsmith-master-part-13":"gunsmith-part-25", "gunsmith-master-part-2":"gunsmith-part-13", "gunsmith-master-part-3":"gunsmith-part-16",
+"gunsmith-master-part-4":"gunsmith-part-17", "gunsmith-master-part-5":"gunsmith-part-18", "gunsmith-master-part-6":"gunsmith-part-19",
+"gunsmith-master-part-7":"gunsmith-part-20", "gunsmith-master-part-8":"gunsmith-part-21", "gunsmith-master-part-9":"gunsmith-part-22",
+"gunsmith-model-870":"gunsmith-part-5", "gunsmith-mp-133":"gunsmith-part-1", "gunsmith-mpx-usec":"gunsmith-part-12",
+"gunsmith-op-sks":"gunsmith-part-4", "gunsmith-p226r-usec":"gunsmith-part-9", "gunsmith-vector-9x19-usec":"gunsmith-part-11",
+"half-empty":"shortage-681", "hangover":"hangover-morning", "health-care-privacy-part-1":"health-care-privacy-part-1",
+"health-care-privacy-part-2":"health-care-privacy-part-2", "health-care-privacy-part-3":"health-care-privacy-part-3",
+"health-care-privacy-part-4":"health-care-privacy-part-4", "health-care-privacy-part-5":"health-care-privacy-part-5",
+"health-care-privacy-part-6":"health-care-privacy-part-6", "hell-on-earth-part-1":"hell-on-earth-1", "hell-on-earth-part-2":"hell-on-earth-2",
+"hidden-layer":"hidden-layer", "hiking":"hiking", "hindsight-2020":"to-prepare-for-the-worst", "hobby-club":"interest-club",
+"hot-delivery":"hot-delivery", "hot-wheels":"hot-wheels", "house-arrest-usec":"house-arrest-part-1", "humanitarian-supplies":"humanitarian-supplies",
+"hunting-trip":"hunting-trip", "hypotheses-testing":"hypothesis-testing", "i-need-more-power":"i-need-more-power",
+"ice-cream-cones":"ice-cream-cones", "ill-wisher":"ill-wisher", "immunity":"resistance", "import":"import-2",
+"indisputable-authority":"iron-authority", "inevitable-response":"inevitable-response", "information-source":"information-source",
+"informed-means-armed":"informed-means-armed", "insomnia-bear":"insomnia", "intimidator":"intimidator", "introduction":"introduction",
+"invasive-therapy":"invasive-therapy", "inventory-files-bear":"database-part-1", "ironclad-proof-usec":"ironclad-proof",
+"irresistible":"irrepressible", "is-this-a-reference":"is-this-a-reference-", "keepers-word":"keepers-word", "key-partner":"main-partner",
+"key-to-the-city":"the-key-to-the-city", "killer-argument":"a-killer-argument", "kind-of-sabotage":"kind-of-sabotage",
+"kings-of-the-rooftops":"kings-of-the-rooftops", "know-your-place":"know-your-place",
+"living-high-is-not-a-crime":"living-high-is-not-a-crime-part-2", "long-line":"long-line", "long-road":"long-road", "lost-contact":"lost-contact",
+"luxurious-life":"luxurious-life", "make-an-impression":"make-an-impression", "make-ultra-great-again":"make-ultra-great-again",
+"master-key":"master-key", "metal-birds":"metal-birds", "minibus":"minibus", "minute-of-fame":"minute-of-fame", "missing-cargo":"missing-cargo",
+"missing-informant":"missing-informant", "natural-exchange":"barter", "needle-in-a-haystack":"needle-in-a-haystack",
+"never-too-late-to-learn-usec":"never-too-late-to-learn", "new-beginning":"new-beginning", "new-beginning-2":"new-beginning",
+"new-beginning-3":"new-beginning", "new-beginning-4":"new-beginning", "new-paths":"new-routes", "night-sweep":"night-sweep",
+"no-place-for-renegades":"no-place-for-renegades", "no-swiping":"no-swiping", "nostalgia":"nostalgia",
+"nothing-fishy-about-this":"nothing-fishy-about-this", "offensive-reconnaissance":"forced-alliance", "oil-change":"oil-change",
+"oil-run-bear":"bp-depot", "old-patterns":"old-patterns", "one-less-loose-end":"one-less-loose-end", "one-way-ticket":"one-way-ticket",
+"operation-aquarius":"operation-aquarius-part-1", "order-from-outside":"order-from-outside", "our-own-land-bear":"our-own-land",
+"out-of-curiosity":"out-of-curiosity", "overpopulation":"overpopulation", "paramedic":"ambulances-again",
+"passion-for-ergonomics":"passion-for-ergonomics", "pathfinder":"pathfinder", "payback":"payback", "peaceful-atom":"peaceful-atom",
+"pest-control":"pest-control", "pets-wont-need-it":"pets-wont-need-it", "pets-wont-need-it-part-2":"pets-wont-need-it", "pharmacist":"pharmacist",
+"playing-the-market":"playing-the-market", "polikhim-hobo":"polikhim-hobo", "population-census":"population-census", "possessor":"possessor-quest",
+"postman-pat-part-1":"postman-pat", "postman-pat-part-2":"postman-pat-part-2", "postponed-reward-pvp-zone":"postponed-reward",
+"power-of-persuasion":"test-drive-part-2", "private-clinic":"private-clinic", "private-club":"private-club",
+"profit-retention-bear":"profit-retention", "profitable-venture-usec":"profitable-venture", "proper-comeback":"answer",
+"properties-all-around":"properties-all-around", "protect-the-sky":"close-the-sky", "provide-viewership":"provide-viewership",
+"provocation":"provocation", "psycho-sniper":"psycho-sniper", "pyramid-scheme":"pyramid-scheme", "quality-standard":"quality-standart",
+"rat-hunting":"rat-hunting", "reconnaissance":"reconnaissance", "regulated-materials":"regulated-materials", "reserve":"reserve-quest",
+"reserve-expert":"inventory-check", "return-the-favor":"return-the-favor", "revision-lighthouse":"revision-lighthouse",
+"revision-reserve":"revision-reserve", "revision-streets-of-tarkov":"revision-streets-of-tarkov", "rigged-game":"rigged-game",
+"road-closed-usec":"road-closed", "rough-tarkov":"rough-tarkov", "route-deviation":"deviation-from-the-route", "safe-corridor":"safe-corridor",
+"safety-guarantee-bear":"safety-guarantee", "samples":"samples", "sanitary-standards":"sanitary-standards-part-1",
+"sanitary-standards-part-2":"sanitary-standards-part-1", "saving-private-roman":"rescue-private-roman", "saving-the-mole":"rescue-the-mole",
+"scavenger":"scavenger", "scope-the-clearing":"clear-the-field", "scout":"scout", "scrap-metal-bear":"scrap-metal", "search-mission":"search-mission",
+"seaside-vacation":"seaside-vacation", "secret-message":"secret-message", "secrets-of-polikhim":"secrets-of-the-factory",
+"seizing-the-initiative":"seizing-the-initiative", "semiconductor-crisis":"semiconductor-crisis", "sensory-analysis-part-1":"organoleptic-analysis-1",
+"sensory-analysis-part-2":"organoleptic-analysis-2", "serious-allegations":"serious-allgeations", "setting-priorities":"setting-priorities",
+"setup":"setup", "sew-it-good-part-1":"sew-it-good-part-1", "sew-it-good-part-2":"sew-it-good-part-4", "sew-it-good-part-3":"sew-it-good-part-3",
+"sew-it-good-part-4":"sew-it-good-part-2", "shady-contractor":"shady-sontractor", "shaking-up-the-teller-usec":"shaking-up-teller",
+"shipment-tracking":"track-the-shipment", "shipping-delay-part-1":"shipping-delay-1", "shipping-delay-part-2":"shipping-delay-2",
+"shooter-born-in-heaven":"a-shooter-born-in-heaven", "shooting-cans":"shooting-cans", "shootout-picnic":"shootout-picnic", "shortage":"shortage",
+"silent-caliber":"silent-caliber", "simple-side-job":"easy-side-job", "sisyphus":"sisyphus", "slaughterhouse":"Slaughterhouse",
+"small-business-part-1":"small-business-1", "small-business-part-2":"small-business-2", "small-business-part-3":"small-business-3",
+"small-things-big-help":"small-things-big-help", "snatch":"snatch", "special-comms":"special-comms", "special-equipment":"special-equipment",
+"special-offer":"special-offer", "special-order":"spezzakaz", "spotter":"spotter", "stabilize-business":"stabilize-the-business",
+"steady-signal":"steady-signal", "stick-in-the-wheel":"to-throw-a-wrench-in-the-works", "stick-to-it":"you-offered-now-you-cant-back-out",
+"stimulating-demand":"stimulating-demand", "stirrup":"stirrup", "stray-dogs":"stray-dogs", "supervisor":"supervisor",
+"supplements-usec":"supplements", "supplier":"supplier", "supply-plans":"supply-plans", "surplus-goods":"surplus-goods",
+"surprise-gift-pvp-zone":"surprise-gift", "surprise-pvp-zone":"surprise", "surveillance":"surveillance", "swift":"swift-one",
+"swift-retribution":"swift-retribution", "tarkov-style-diplomacy":"colleagues-part-2", "terragroup-employee":"terragroup-employee",
+"textile-part-1-bear":"textile-part-1", "textile-part-1-usec":"textile-part-1", "textile-part-2-bear":"textile-part-2",
+"textile-part-2-usec":"textile-part-2", "the-art-of-explosion":"the-art-of-demolitions", "the-bunker":"the-bunker-part-1",
+"the-bunker-part-2":"the-bunker-part-1", "the-choice":"the-choice", "the-cleaner":"mutual-interest", "the-courier":"the-courier",
+"the-cult":"the-cult-part-1", "the-delicious-sausage":"the-delicious-sausage", "the-door":"the-door", "the-extortionist":"the-extortionist",
+"the-good-times-part-1":"good-times-1", "the-good-times-part-2":"good-times-2", "the-guide":"the-guide", "the-hermit":"the-hermit",
+"the-higher-they-fly":"above-your-head", "the-huntsman-path-administrator-bear":"the-huntsman-path-administator",
+"the-huntsman-path-administrator-usec":"the-huntsman-path-administator", "the-huntsman-path-angry-watchman":"huntsman-path-evil-watchman",
+"the-huntsman-path-big-game":"the-huntsman-path-big-game", "the-huntsman-path-control":"the-huntsman-path-control",
+"the-huntsman-path-controller":"huntsman-path-controller", "the-huntsman-path-crooked-cop":"huntsman-path-crooked-cop",
+"the-huntsman-path-eraser":"huntsman-path-eraser", "the-huntsman-path-factory-chief":"huntsman-path-factory-chief",
+"the-huntsman-path-forest-cleaning":"huntsman-path-woods-cleaning", "the-huntsman-path-justice-bear":"huntsman-path-justice",
+"the-huntsman-path-liberation":"huntsman-path-liberation", "the-huntsman-path-outcasts":"the-huntsman-path-outcasts",
+"the-huntsman-path-relentless":"huntsman-path-relentless", "the-huntsman-path-sadist":"huntsman-path-sadist",
+"the-huntsman-path-secured-perimeter":"huntsman-path-secured-perimeter", "the-huntsman-path-sellout":"huntsman-path-sellout",
+"the-huntsman-path-trophy-usec":"huntsman-path-the-trophy", "the-huntsman-path-woods-keeper":"huntsman-path-woods-keeper",
+"the-invisible-hand":"invisible-hand", "the-key-to-success":"the-key-to-success", "the-price-of-independence":"the-price-of-Independence",
+"the-price-of-independence-2":"the-price-of-Independence", "the-punisher-part-1":"the-punisher", "the-punisher-part-2":"the-punisher-part-2",
+"the-punisher-part-3":"the-punisher-part-3", "the-punisher-part-4":"the-punisher-part-4", "the-punisher-part-5":"the-punisher-part-5",
+"the-punisher-part-6":"the-punisher-part-6", "the-secret-recipe":"the-secret-recipe", "the-secret-to-productivity-usec":"developers-secret-2",
+"the-survivalist-path-cold-blooded":"the-survivalist-path-cold-blooded", "the-survivalist-path-eagle-owl":"the-survivalist-path-eagle-owl",
+"the-survivalist-path-junkie":"the-survivalist-path-junkie", "the-survivalist-path-thrifty":"the-survivalist-path-thrifty",
+"the-survivalist-path-tough-guy":"the-survivalist-path-tough-guy",
+"the-survivalist-path-unprotected-but-dangerous":"the-survivalist-path-unprotected-but-dangerous",
+"the-survivalist-path-wounded-beast":"the-survivalist-path-wounded-beast", "the-survivalist-path-zhivchik":"the-survivalist-path-zhivchik",
+"the-tarkov-butcher":"tarkov-butcher", "the-tarkov-import":"test-drive-part-1", "the-tarkov-shooter-part-1":"the-tarkov-shooter-part-1",
+"the-tarkov-shooter-part-2":"the-tarkov-shooter-part-2", "the-tarkov-shooter-part-3":"the-tarkov-shooter-part-3",
+"the-tarkov-shooter-part-4":"the-tarkov-shooter-part-4", "the-tarkov-shooter-part-5":"the-tarkov-shooter-part-5",
+"the-tarkov-shooter-part-5-2":"the-tarkov-shooter-part-5", "the-tarkov-shooter-part-6":"the-tarkov-shooter-part-6",
+"the-tarkov-shooter-part-7":"the-tarkov-shooter-part-7", "the-walls-have-eyes":"walls-have-eyes", "thirsty-breadwinner":"thirsty-breadwinner",
+"thirsty-delivery":"thirsty-delivery", "thirsty-echo":"thirsty-echo", "thirsty-hounds":"thirsty-hounds", "thirsty-secrets":"thirsty-secrets",
+"this-tape-sucks":"this-tape-sucks", "tigr-safari-usec":"tigr-safari", "to-great-heights-part-1-pvp-zone":"to-great-heights-1",
+"to-great-heights-part-2-pvp-zone":"to-great-heights-2", "to-great-heights-part-3-pvp-zone":"to-great-heights-3",
+"to-great-heights-part-4-pvp-zone":"to-great-heights-4", "to-great-heights-part-5-pvp-zone":"to-great-heights-5", "top-secret":"top-secret",
+"tracker":"tracker", "trophies":"trophies", "trouble-in-the-big-city":"trouble-in-the-big-city", "unique-experience":"test-drive-part-6",
+"urban-medicine":"urban-medicine", "vacate-the-premises":"clear-the-room", "viewer":"viewer-quest", "vitamins-bear":"vitamins",
+"war-never-changes":"war-war-never-changes", "watching-you":"watching-You", "weapons-circulation":"weapon-circulation",
+"wet-job-part-1":"wet-job-part-1", "wet-job-part-2":"wet-job-part-2", "wet-job-part-3":"wet-job-part-3", "wet-job-part-4":"wet-job-part-4",
+"wet-job-part-5":"wet-job-part-5", "wet-job-part-6":"wet-job-part-6", "whats-on-the-flash-drive":"whats-on-the-flash-drive",
+"work-smarter":"work-smarter", "worst-job-in-the-world":"worst-job-in-the-world", "your-car-needs-a-service":"your-car-needs-a-service",
+"youve-got-mail":"youve-got-mail"
+};
+function helpUrl(t) {
+  const slug = t && HELP_SLUGS[t.normalized];
+  return slug ? 'https://tarkov.help/en/quest/' + encodeURIComponent(slug) : '';
+}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => (n == null || isNaN(n)) ? '—' : Math.round(n).toLocaleString('it-IT') + ' ₽';
@@ -208,7 +362,7 @@ async function loadData(force) {
   const status = $('#status');
   if (!force) {
     const cached = await cacheGet('dataset');
-    if (cached && cached.tasks && cached.version === 2) {
+    if (cached && cached.tasks && cached.version === 3) {
       DATA = cached;
       renderAll();
       status.textContent = 'Dati in cache del ' + new Date(DATA.fetchedAt).toLocaleString('it-IT') + '. Controllo aggiornamenti…';
@@ -251,7 +405,7 @@ async function loadData(force) {
       };
     }
     const tasks = Object.values(tasksRaw.tasks || {}).map(t => ({
-      id: t.id, name: tr(tasksEn, t.name, t.normalizedName), trader: t.trader, map: t.map || null,
+      id: t.id, name: tr(tasksEn, t.name, t.normalizedName), normalized: t.normalizedName || '', trader: t.trader, map: t.map || null,
       minLevel: t.minPlayerLevel || 0, kappa: !!t.kappaRequired,
       loyaltyReqs: (t.traderRequirements || []).filter(r => r.requirementType === 'level')
         .map(r => ({ trader: r.trader, value: r.value, method: r.compareMethod || '>=' })),
@@ -282,7 +436,7 @@ async function loadData(force) {
         stations: (l.stationLevelRequirements || []).map(r => ({ station: r.station, level: r.level }))
       }))
     })).sort((a, b) => a.name.localeCompare(b.name));
-    DATA = { version: 2, tasks, traders, traderMaxLoyalty, maps, mapDetails, hideout, items, fetchedAt: Date.now() };
+    DATA = { version: 3, tasks, traders, traderMaxLoyalty, maps, mapDetails, hideout, items, fetchedAt: Date.now() };
     await cacheSet('dataset', DATA);
     status.textContent = 'Dati aggiornati alle ' + new Date(DATA.fetchedAt).toLocaleTimeString('it-IT') + ' · ' + tasks.length + ' quest';
     renderAll();
@@ -419,7 +573,8 @@ function questCardHtml(t, showTrader) {
         ${st.blockers.length && !done ? `<div class="meta">Manca: ${st.blockers.map(esc).join(' · ')}</div>` : ''}
         ${avail && st.unknowns.length ? `<div class="meta">Non verificato qui: ${st.unknowns.map(esc).join(' · ')}</div>` : ''}
         <div class="qactions">
-          ${t.wiki ? `<a href="${esc(t.wiki)}" target="_blank" rel="noopener"><button class="small">Wiki (foto zone)</button></a>` : ''}
+          ${t.wiki ? `<a href="${esc(t.wiki)}" target="_blank" rel="noopener"><button class="small">Wiki</button></a>` : ''}
+          ${helpUrl(t) ? `<a href="${esc(helpUrl(t))}" target="_blank" rel="noopener"><button class="small">📷 Foto zona</button></a>` : ''}
           ${questMapIds(t).map(id => {
             const pts = questPointsOnMap(t, id).length;
             return `<button class="small" data-open-map="${id}" data-quest="${t.id}">🗺 Mappa${questMapIds(t).length > 1 ? ' ' + esc(DATA.maps[id] || '') : ''}${pts ? ' · ' + pts + (pts === 1 ? ' punto quest' : ' punti quest') : ''}</button>`;
@@ -748,7 +903,7 @@ function questMapIds(t) {
 }
 // Punti quest dai dati tarkov.dev: zone obiettivo e posizioni possibili
 // degli oggetti quest. Nessuna foto/testo wiki copiato: per le foto c'è
-// il pulsante Wiki sulla quest.
+// i pulsanti Wiki e Foto zona sulla quest.
 function questPointsOnMap(t, mapId) {
   const points = [], seen = new Set();
   const add = (position, label) => {
@@ -862,7 +1017,7 @@ function renderMapViewer(detail) {
       return `<div class="banner" style="margin-bottom:10px">⭐ <b>${esc(qt.name)}</b> su ${esc(detail.name)}:
         ${pts ? pts + (pts === 1 ? ' punto quest segnato' : ' punti quest segnati') + ' sulla mappa interattiva'
               : 'nessun punto quest nei dati tarkov.dev per questa mappa'}
-        ${qt.wiki ? ` · <a href="${esc(qt.wiki)}" target="_blank" rel="noopener">Wiki (foto zone)</a>` : ''}</div>`;
+        ${qt.wiki ? ` · <a href="${esc(qt.wiki)}" target="_blank" rel="noopener">Wiki</a>` : ''}${helpUrl(qt) ? ` · <a href="${esc(helpUrl(qt))}" target="_blank" rel="noopener">📷 Foto zona</a>` : ''}</div>`;
     })() : ''}
     ${isInteractive ? `<div class="maptools">
       <label><input type="checkbox" data-layer="extracts" ${mapLayers.extracts ? 'checked' : ''}> 🟢 Estrazioni PMC · 🟠 Scav · 🟣 condivise</label>
