@@ -21,6 +21,12 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Versione sito (cache-busting)
+        run: |
+          VERSION="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          echo "Versione sito: $VERSION"
+          sed -i "s/__SITE_VERSION__/$VERSION/g" colo-gianz-341a4d1f43c86e129eaf9abb/index.html
+          printf '{"version":"%s","updated":"%s"}\n' "$VERSION" "$(date -u +%FT%TZ)" > colo-gianz-341a4d1f43c86e129eaf9abb/version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
