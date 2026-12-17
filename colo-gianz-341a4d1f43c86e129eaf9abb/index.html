@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -191,20 +191,28 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
 
   /* Apertura Colo & Gianz (video di Francesco) */
   body.intro-lock { overflow:hidden; }
-  #introOverlay { position:fixed; inset:0; z-index:100; background:#05070a; cursor:pointer; opacity:1; transition:opacity .45s ease; }
+  #introOverlay { position:fixed; inset:0; z-index:100; background:#05070a; cursor:pointer; opacity:1; transition:opacity .45s ease;
+    height:100vh; height:100dvh; min-height:-webkit-fill-available; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #introOverlay.leaving { opacity:0; pointer-events:none; }
-  #introOverlay video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; background:#05070a; }
-  #introSkip { position:absolute; top:calc(14px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); z-index:2;
-    background:rgba(10,12,16,.72); color:#f2ead2; border:1px solid rgba(200,162,74,.85); border-radius:999px;
-    padding:9px 18px; font-size:15px; font-weight:700; backdrop-filter:blur(4px); }
+  #introPoster, #introOverlay video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; background:#05070a; }
+  #introPoster { z-index:0; }
+  #introOverlay video { z-index:1; opacity:0; transition:opacity .25s ease; }
+  #introOverlay video.playing { opacity:1; }
+  #introSkip { position:absolute; top:calc(14px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); z-index:3;
+    background:rgba(10,12,16,.82); color:#f2ead2; border:1px solid rgba(200,162,74,.95); border-radius:999px;
+    padding:12px 22px; min-height:48px; min-width:104px; font-size:16px; font-weight:700; backdrop-filter:blur(4px); touch-action:manipulation; }
   #introSkip:hover { background:rgba(200,162,74,.9); color:#14161a; }
-  #introHint { position:absolute; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:2; text-align:center;
+  #introHint { position:absolute; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:3; text-align:center;
     color:rgba(242,234,210,.85); font-size:13px; letter-spacing:.4px; text-shadow:0 1px 6px #000; pointer-events:none; }
 </style>
 </head>
 <body>
 <div id="introOverlay" class="hidden" role="button" aria-label="Animazione di apertura Colo e Gianz. Tocca per entrare nel tracker.">
-  <video id="introVideo" src="intro.mp4?v=__SITE_VERSION__" poster="intro-poster.jpg?v=__SITE_VERSION__" muted playsinline autoplay preload="auto" disablepictureinpicture></video>
+  <picture>
+    <source media="(max-width: 700px) and (orientation: portrait)" srcset="intro-poster-mobile.jpg?v=__SITE_VERSION__">
+    <img id="introPoster" src="intro-poster.jpg?v=__SITE_VERSION__" alt="Colo e Gianz, siamo buoni">
+  </picture>
+  <video id="introVideo" muted playsinline webkit-playsinline autoplay preload="auto" disablepictureinpicture disableremoteplayback></video>
   <button id="introSkip" type="button">Salta &rsaquo;</button>
   <div id="introHint">Tocca per entrare</div>
 </div>
@@ -230,11 +238,20 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
     setEnabled: function (on) { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {} },
     replay: function () { location.reload(); }
   };
-  var seenThisSession = false;
-  try { seenThisSession = sessionStorage.getItem('tarkov-intro-seen') === '1'; } catch (e) {}
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!introEnabled() || seenThisSession || reduced) { overlay.remove(); return; }
-  try { sessionStorage.setItem('tarkov-intro-seen', '1'); } catch (e) {}
+  if (!introEnabled() || reduced) { overlay.remove(); return; }
+  // Niente flag di sessione: su iPhone l'app Home puo' restare "in sessione"
+  // a lungo e l'intro non si vedrebbe piu'. Si mostra a ogni caricamento,
+  // saltabile con un tocco o disattivabile dal pulsante Intro.
+  var mobilePortrait = window.matchMedia && window.matchMedia('(max-width: 700px) and (orientation: portrait)').matches;
+  var version = window.__TARKOV_SITE_VERSION__ || '';
+  video.poster = (mobilePortrait ? 'intro-poster-mobile.jpg' : 'intro-poster.jpg') + '?v=' + version;
+  video.src = (mobilePortrait ? 'intro-mobile.mp4' : 'intro.mp4') + '?v=' + version;
+  video.muted = true;
+  video.defaultMuted = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
   overlay.classList.remove('hidden');
   document.body.classList.add('intro-lock');
   overlay.addEventListener('click', finish);
@@ -242,13 +259,24 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
   document.addEventListener('keydown', function esc(e) {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { finish(); document.removeEventListener('keydown', esc); }
   });
+  function tryPlay() {
+    if (done) return;
+    try {
+      var p = video.play();
+      if (p && p.catch) p.catch(function () { /* poster immagine + Salta restano visibili */ });
+    } catch (e) {}
+  }
+  video.addEventListener('playing', function () { video.classList.add('playing'); });
+  video.addEventListener('canplay', tryPlay);
+  video.addEventListener('loadedmetadata', tryPlay);
   video.addEventListener('ended', finish);
-  video.addEventListener('error', finish);
-  // Mai bloccare il sito: se il video non parte entro 3s, o comunque dopo 12s, si entra.
-  later(function () { if (video.paused || video.readyState < 2) finish(); }, 3000);
-  later(finish, 12000);
-  var playPromise = video.play();
-  if (playPromise && playPromise.catch) playPromise.catch(function () { /* poster + Salta restano; il timeout fa entrare */ });
+  video.addEventListener('error', function () { later(finish, 2500); });
+  // Mai bloccare il sito e mai schermo nero: il poster e' un'immagine vera
+  // sotto il video. Se il video non parte entro 5s si entra comunque.
+  later(function () { if (video.paused || video.readyState < 2) finish(); }, 5000);
+  later(finish, 14000);
+  try { video.load(); } catch (e) {}
+  tryPlay();
 })();
 </script>
 <header>
