@@ -24,7 +24,7 @@ jobs:
       - name: Versione sito (cache-busting)
         run: |
           VERSION="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
-          PATCH=$((GITHUB_RUN_NUMBER - 15))
+          PATCH=$((GITHUB_RUN_NUMBER - 16))
           if [ "$PATCH" -lt 0 ]; then PATCH=0; fi
           LABEL="Sito $(TZ=Europe/Rome date +%d/%m) · v0.1.$PATCH"
           echo "Versione sito: $VERSION ($LABEL)"
@@ -34,5 +34,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      - name: Attendi indicizzazione artifact Pages
+        run: sleep 15
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Attendi prima del secondo tentativo Pages
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
