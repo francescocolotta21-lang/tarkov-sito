@@ -19,6 +19,7 @@
 // Controllo versione sito: se la pagina in cache e' vecchia, ricarica una volta sola.
 // Il progresso Colo/Gianz sta in localStorage (per origine): la ricarica non lo tocca.
 window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
+window.__TARKOV_SITE_LABEL__ = '__SITE_LABEL__';
 (function () {
   var CURRENT = window.__TARKOV_SITE_VERSION__;
   var checking = false, lastCheck = 0;
@@ -59,7 +60,8 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
   }
   document.addEventListener('DOMContentLoaded', function () {
     var badge = document.getElementById('siteVersion');
-    if (badge) badge.textContent = 'Sito v' + (CURRENT.indexOf('__SITE') === 0 ? 'anteprima' : CURRENT);
+    var LABEL = window.__TARKOV_SITE_LABEL__;
+    if (badge) badge.textContent = (!LABEL || LABEL.indexOf('__SITE') === 0) ? 'Sito anteprima' : LABEL;
     var btn = document.getElementById('btnUpdateSite');
     if (btn) btn.addEventListener('click', window.__tarkovForceUpdate);
     check(true);
@@ -281,7 +283,7 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
     <button id="btnData" class="gold">Aggiorna dati</button>
     <button id="btnUpdateSite" title="Scarica l'ultima versione del sito senza cache. Il progresso Colo/Gianz resta salvato.">Aggiorna sito</button>
     <button id="btnIntroToggle" title="Animazione di apertura Colo e Gianz: accendila o spegnila. La scelta resta salvata in questo browser.">Intro: sì</button>
-    <span class="versionbadge" id="siteVersion" title="Versione del sito che stai usando">Sito v…</span>
+    <span class="versionbadge" id="siteVersion" title="Versione del sito che stai usando">Sito …</span>
     <button id="btnWipe" class="danger">Nuovo wipe</button>
     <span class="status" id="status">Carico i dati…</span>
   </div>
