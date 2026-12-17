@@ -4,9 +4,74 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://assets.tarkov.dev https://tarkov.dev data:; connect-src https://json.tarkov.dev https://assets.tarkov.dev">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tarkov Francesco">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://assets.tarkov.dev https://tarkov.dev data:; connect-src 'self' https://json.tarkov.dev https://assets.tarkov.dev">
 <title>Tarkov di Francesco</title>
-<link rel="icon" type="image/png" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png?v=__SITE_VERSION__">
+<link rel="apple-touch-icon" href="icon.png?v=__SITE_VERSION__">
+<script>
+// Controllo versione sito: se la pagina in cache e' vecchia, ricarica una volta sola.
+// Il progresso Colo/Gianz sta in localStorage (per origine): la ricarica non lo tocca.
+window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
+(function () {
+  var CURRENT = window.__TARKOV_SITE_VERSION__;
+  var checking = false, lastCheck = 0;
+  function freshUrl(v) {
+    return location.pathname + '?v=' + encodeURIComponent(v) + '&t=' + Date.now() + location.hash;
+  }
+  function fetchVersion() {
+    return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { return d && d.version ? String(d.version) : null; });
+  }
+  window.__tarkovForceUpdate = function () {
+    fetchVersion().then(function (v) {
+      location.replace(freshUrl(v || CURRENT || 'aggiorna'));
+    }).catch(function () {
+      location.replace(location.pathname + '?aggiorna=' + Date.now() + location.hash);
+    });
+  };
+  function check(force) {
+    if (!CURRENT || CURRENT.indexOf('__SITE') === 0) return; // anteprima non pubblicata
+    var now = Date.now();
+    if (checking || (!force && now - lastCheck < 30000)) return;
+    checking = true; lastCheck = now;
+    fetchVersion().then(function (remote) {
+      checking = false;
+      if (!remote || remote === CURRENT) {
+        // Versione giusta: ripulisci l'URL dai parametri di aggiornamento,
+        // cosi' l'icona Home salvata da qui punta al link pulito.
+        if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+        return;
+      }
+      var guard = null;
+      try { guard = sessionStorage.getItem('tarkov-version-reload'); } catch (e) {}
+      if (guard === remote) return; // gia' ricaricato per questa versione: niente loop
+      try { sessionStorage.setItem('tarkov-version-reload', remote); } catch (e) {}
+      location.replace(freshUrl(remote));
+    }).catch(function () { checking = false; });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var badge = document.getElementById('siteVersion');
+    if (badge) badge.textContent = 'Sito v' + (CURRENT.indexOf('__SITE') === 0 ? 'anteprima' : CURRENT);
+    var btn = document.getElementById('btnUpdateSite');
+    if (btn) btn.addEventListener('click', window.__tarkovForceUpdate);
+    check(true);
+  });
+  // iOS Home: al rientro nell'app la pagina puo' essere ripresa dalla memoria.
+  window.addEventListener('pageshow', function () { check(false); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') check(false);
+  });
+  window.addEventListener('focus', function () { check(false); });
+})();
+</script>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:#14161a; color:#e8e6df; font-size:15px; }
@@ -29,6 +94,7 @@
   main { padding:16px; max-width:1400px; margin:0 auto; }
   .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#1b1e24; border:1px solid #2e333d; border-radius:10px; padding:12px; margin-bottom:14px; }
   .status { color:#a9a698; font-size:13px; }
+  .versionbadge { color:#8fae7a; font-size:12px; border:1px solid #3d4a35; border-radius:20px; padding:2px 9px; white-space:nowrap; }
   .banner { background:#23201a; border:1px solid #c8a24a; border-radius:10px; padding:14px 16px; margin-bottom:14px; line-height:1.5; }
   h2.trader { color:#c8a24a; font-size:18px; margin:22px 0 8px; display:flex; align-items:center; gap:12px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(420px,1fr)); gap:12px; }
@@ -127,11 +193,13 @@
 <body>
 <header>
   <div class="row">
-    <img class="applogo" src="icon.png" alt="Icona Tarkov di Francesco: robottino lavanda con casco tattico e mappa">
+    <img class="applogo" src="icon.png?v=__SITE_VERSION__" alt="Icona Tarkov di Francesco: robottino lavanda con casco tattico e mappa">
     <h1>TARKOV <span>di Francesco</span></h1>
     <label>Profilo <select id="profile"><option value="colo">Colo</option><option value="gianz">Gianz</option></select></label>
     <label>Livello <input type="number" id="level" min="1" max="79" value="1"></label>
     <button id="btnData" class="gold">Aggiorna dati</button>
+    <button id="btnUpdateSite" title="Scarica l'ultima versione del sito senza cache. Il progresso Colo/Gianz resta salvato.">Aggiorna sito</button>
+    <span class="versionbadge" id="siteVersion" title="Versione del sito che stai usando">Sito v…</span>
     <button id="btnWipe" class="danger">Nuovo wipe</button>
     <span class="status" id="status">Carico i dati…</span>
   </div>
