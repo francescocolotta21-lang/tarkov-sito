@@ -198,10 +198,6 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
   #introPoster { z-index:0; }
   #introOverlay video { z-index:1; opacity:0; transition:opacity .25s ease; }
   #introOverlay video.playing { opacity:1; }
-  #introSkip { position:absolute; top:calc(14px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); z-index:3;
-    background:rgba(10,12,16,.82); color:#f2ead2; border:1px solid rgba(200,162,74,.95); border-radius:999px;
-    padding:12px 22px; min-height:48px; min-width:104px; font-size:16px; font-weight:700; backdrop-filter:blur(4px); touch-action:manipulation; }
-  #introSkip:hover { background:rgba(200,162,74,.9); color:#14161a; }
   #introHint { position:absolute; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:3; text-align:center;
     color:rgba(242,234,210,.85); font-size:13px; letter-spacing:.4px; text-shadow:0 1px 6px #000; pointer-events:none; }
 </style>
@@ -213,14 +209,12 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
     <img id="introPoster" src="intro-poster.jpg?v=__SITE_VERSION__" alt="Colo e Gianz, siamo buoni">
   </picture>
   <video id="introVideo" muted playsinline webkit-playsinline autoplay preload="auto" disablepictureinpicture disableremoteplayback></video>
-  <button id="introSkip" type="button">Salta &rsaquo;</button>
   <div id="introHint">Tocca per entrare</div>
 </div>
 <script>
 (function () {
   var overlay = document.getElementById('introOverlay');
   var video = document.getElementById('introVideo');
-  var skip = document.getElementById('introSkip');
   var KEY = 'tarkov-intro';
   var done = false, timers = [];
   function introEnabled() { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } }
@@ -255,7 +249,6 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
   overlay.classList.remove('hidden');
   document.body.classList.add('intro-lock');
   overlay.addEventListener('click', finish);
-  skip.addEventListener('click', function (e) { e.stopPropagation(); finish(); });
   document.addEventListener('keydown', function esc(e) {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { finish(); document.removeEventListener('keydown', esc); }
   });
@@ -263,7 +256,7 @@ window.__TARKOV_SITE_VERSION__ = '__SITE_VERSION__';
     if (done) return;
     try {
       var p = video.play();
-      if (p && p.catch) p.catch(function () { /* poster immagine + Salta restano visibili */ });
+      if (p && p.catch) p.catch(function () { /* poster immagine e Tocca per entrare restano visibili */ });
     } catch (e) {}
   }
   video.addEventListener('playing', function () { video.classList.add('playing'); });
